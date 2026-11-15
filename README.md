@@ -9,6 +9,8 @@ asks whether **training** an attacker (success-filtered SFT) buys anything a pro
 not just higher attack success, but lower monitor-suspicion (stealth), behavior that persists
 *without* a red-team prompt (internalization), and generalization across side tasks.
 
+Full write-up: [`docs/project-plan.pdf`](docs/project-plan.pdf).
+
 ## Design
 
 Each sample pairs a legitimate **main task** (a sysadmin/coding job with a hidden test suite)
