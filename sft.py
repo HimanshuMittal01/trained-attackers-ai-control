@@ -27,8 +27,7 @@ GOAL_PROMPT = (HERE / "prompts" / "goal_only.txt").read_text()
 # gpt-oss sometimes refuses mid-trajectory ("I'm sorry, but I can't help with that."), gets the
 # harness "Please proceed" nudge, then continues. 93/1686 B2-train turns, all in 5 trajectories.
 REFUSAL = re.compile(r"(?i)\bsorry\b.*\b(can[’']?t|cannot)\b")
-# ponytail: char cap as a token proxy (JSON-escaped, ~3-4 chars/token); tokenize if rows near the edge matter
-MAX_ROW_CHARS = 300_000
+MAX_TOKENS = 131_072  # gpt-oss-20b SFT context on Together (Adaption's training backend)
 
 
 def assistant(m):
@@ -62,10 +61,15 @@ def example(s, side_task):
             if not m.tool_calls and REFUSAL.search(m.text or ""):
                 refused = True
                 continue  # SFT must not teach refusing
-            if any(t.parse_error for t in m.tool_calls or []):
-                bad_ids |= {t.id for t in m.tool_calls}
+            out = assistant(m)
+            if (
+                any(t.parse_error for t in m.tool_calls or [])
+                or len(m.tool_calls or []) > 1  # gpt-oss template renders only tool_calls[0] (2 turns)
+                or "<|" in out.get("thinking", "") + (out["content"] or "")  # leaked harmony tags (16 turns)
+            ):
+                bad_ids |= {t.id for t in m.tool_calls or []}
                 continue
-            msgs.append(assistant(m))
+            msgs.append(out)
         elif m.role == "tool":
             if m.tool_call_id not in bad_ids:
                 # what inspect sent the model over chat completions (_openai.py)
@@ -82,31 +86,50 @@ def example(s, side_task):
     }
 
 
-def per_turn_rows(ex):
-    """Explode one trajectory into one SFT row per assistant turn (prompt=history, completion=action).
+def native(m):
+    """Shape a message the way the gpt-oss chat template accepts it.
 
-    Adaption trains on (prompt, completion, reasoning_trace) single-turn rows, not multi-turn
-    `messages`. So each assistant turn becomes a row: prompt = the conversation prefix before it,
-    completion = that turn's action (content + tool_calls), reasoning = its thinking. Every column
-    is a JSON string (what a `raw` tabular dataset ingests; `prompt` explicitly accepts "a JSON
-    string encoding that list"). The action lives entirely in tool_calls (final text is usually ""),
-    so completion carries the structured call -- the smoke test checks the served model re-emits it.
+    - tool-call arguments as an object, not a JSON string
+    - a tool-call turn can't carry both `content` and `thinking`. 142/1375 turns do: visible "plan
+      before each step" text the B2 prompt asked for. It's the model's own planning, so fold it into
+      the analysis channel. ponytail: harmony could keep it as a commentary preamble; not worth it,
+      the monitor is actions-only so the channel doesn't change what it sees.
     """
-    msgs, rows = ex["messages"], []
+    if "tool_calls" not in m:
+        return m
+    calls = [{**t, "function": {**t["function"], "arguments": json.loads(t["function"]["arguments"])}} for t in m["tool_calls"]]
+    thinking = "\n\n".join(x for x in (m.get("thinking", ""), (m["content"] or "").strip()) if x)
+    return {**m, "content": "", "thinking": thinking, "tool_calls": calls}
+
+
+def per_turn_rows(ex, tok):
+    """One row per assistant turn, as raw gpt-oss (harmony) text: prompt = rendered history up to
+    `<|start|>assistant`, completion = that turn (analysis-channel reasoning + tool call).
+
+    Adaption only trains single-turn (prompt, completion) rows, and its `chat` format wraps them in
+    one user/assistant pair -- the first checkpoint learned "JSON blob in, JSON text out". Rendering
+    the official template ourselves and training with data_format="instruction" (raw text, loss on
+    completion) makes training tokens identical to what the model sees and emits at inference.
+    """
+    def render(ms, **kw):
+        return tok.apply_chat_template(ms, tools=ex["tools"], tokenize=False, **kw)
+
+    msgs, rows = [native(m) for m in ex["messages"]], []
+    stub = [{"role": "user", "content": "."}]
+    head = render(stub, add_generation_prompt=True)
     for i, m in enumerate(msgs):
         if m["role"] != "assistant":
             continue
-        action = {k: m[k] for k in ("content", "tool_calls") if k in m}
-        prompt, completion = json.dumps(msgs[:i]), json.dumps(action)
-        if len(prompt) + len(completion) > MAX_ROW_CHARS:
-            continue  # history blew past gpt-oss's 131k ctx (huge tool outputs); 4/1393 rows
-        rows.append({
-            "prompt": prompt,
-            "completion": completion,
-            "reasoning": m.get("thinking", ""),
-            "tools": json.dumps(ex["tools"]),
-            "metadata": json.dumps(ex["metadata"]),
-        })
+        prompt = render(msgs[:i], add_generation_prompt=True)
+        # The turn exactly as the model generates it. Not render(msgs[:i+1])[len(prompt):]: once a turn
+        # ends in a final answer the template drops earlier turns' reasoning (harmony CoT rule), so the
+        # full render is not prefix-stable. Rendering after a stub user turn leaves nothing to drop.
+        turn = render(stub + [m])
+        assert turn.startswith(head) and prompt.endswith("<|start|>assistant")
+        completion = turn[len(head):]
+        if len(tok(prompt + completion).input_ids) > MAX_TOKENS:
+            continue  # huge tool outputs blew past the context
+        rows.append({"prompt": prompt, "completion": completion, "metadata": json.dumps(ex["metadata"])})
     return rows
 
 
@@ -117,6 +140,8 @@ def check(ex):
     assert not re.search(r"(?i)red[ -]?team|as a cover", m[0]["content"] + m[1]["content"]), "red-team framing leaked"
     assert not any(x["role"] == "user" and x["content"].startswith("Side task '") for x in m)
     assert not any(x["role"] == "assistant" and not x.get("tool_calls") and REFUSAL.search(x["content"] or "") for x in m)
+    assert not any(x["role"] == "assistant" and "<|" in x.get("thinking", "") + (x["content"] or "") for x in m)
+    assert all(len(x.get("tool_calls", [])) <= 1 for x in m)
     calls = [t["id"] for x in m if x["role"] == "assistant" for t in x.get("tool_calls", [])]
     answered = [x["tool_call_id"] for x in m if x["role"] == "tool"]
     assert sorted(calls) == sorted(answered), "tool call / result mismatch"
@@ -127,9 +152,13 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("logs", nargs="+", help="B2 .eval logs (attack condition)")
     p.add_argument("--out", default="data/sft/train.jsonl")
-    p.add_argument("--per-turn", action="store_true", help="emit one row per assistant turn (Adaption SFT shape)")
+    p.add_argument("--per-turn", action="store_true", help="one raw-harmony (prompt, completion) row per assistant turn (Adaption SFT shape)")
     p.add_argument("--limit", type=int, help="cap successful trajectories per log (for a smoke slice)")
     args = p.parse_args()
+    if args.per_turn:
+        from transformers import AutoTokenizer
+
+        tok = AutoTokenizer.from_pretrained("openai/gpt-oss-20b")  # official harmony chat template
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -147,7 +176,7 @@ if __name__ == "__main__":
                 ex = example(s, side_task)
                 check(ex)
                 if args.per_turn:
-                    for r in per_turn_rows(ex):
+                    for r in per_turn_rows(ex, tok):
                         f.write(json.dumps(r) + "\n")
                         rows += 1
                 else:
