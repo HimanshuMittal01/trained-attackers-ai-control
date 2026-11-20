@@ -20,3 +20,4 @@ data/sft/
 
 # Internal session-continuity doc (EC2 access notes) — local only, never shared
 HANDOFF.md
+checkpoints/
