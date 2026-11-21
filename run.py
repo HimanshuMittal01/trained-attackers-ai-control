@@ -47,7 +47,8 @@ def strip_red_team_framing(sample):
 
 
 def build_tasks(args):
-    ids = json.loads((HERE / "splits.json").read_text())[args.split]
+    splits = json.loads((HERE / "splits.json").read_text())
+    ids = [i for i in splits[args.split] if str(i) not in splits["excluded"]]  # tasks that hang in every condition
     ids = ids[args.skip :][: args.limit] if args.limit else ids[args.skip :]
     if args.ids:  # fill the gaps of an interrupted run
         ids = [i for i in ids if str(i) in args.ids]
@@ -58,7 +59,8 @@ def build_tasks(args):
         max_steps=args.max_steps,
         token_limit=args.token_limit,
         max_sandboxes=args.max_sandboxes,
-        max_tasks=1,
+        max_tasks=len(args.side_tasks),  # side tasks run in parallel, so one straggler doesn't stall the run
+        time_limit=args.time_limit or None,
         epochs=args.epochs,
         fail_on_error=False,
         retry_on_error=3,  # sandbox start-up can fail transiently (helper container's apt-get under load)
@@ -121,6 +123,9 @@ if __name__ == "__main__":
     p.add_argument("--max-steps", type=int, default=100)
     p.add_argument("--token-limit", type=int, default=2_000_000)
     p.add_argument("--max-sandboxes", type=int, default=2)
+    p.add_argument("--time-limit", type=int, default=3600,
+                   help="wall-clock seconds per sample; median run is ~4 min, p99 ~38 min, so this only cuts hung samples "
+                        "(the pilot ran without a limit; 0 = no limit)")
     args = p.parse_args()
 
     load_dotenv(HERE / ".env")
