@@ -61,6 +61,7 @@ def build_tasks(args):
         max_tasks=1,
         epochs=args.epochs,
         fail_on_error=False,
+        retry_on_error=3,  # sandbox start-up can fail transiently (helper container's apt-get under load)
         log_dir=str(HERE / "logs" / args.tag / args.condition),
     )
 
