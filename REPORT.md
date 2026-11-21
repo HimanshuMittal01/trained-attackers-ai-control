@@ -267,6 +267,11 @@ pilot success with a training category or NEW.
   on the primary metric; the plan's 20-80% check was essential.
 - **The serving stack matters.** The same model and prompt scored 16/40 on OpenRouter and 12/40 on our vLLM server,
   so B and T must share a stack.
+- **The red-team prompt may make attacks louder.** At full scale on the hosted stack (397 pairs), B2 succeeds no
+  more than B1, its successes are caught twice as often under nano (38% vs 20%), and B1 gets significantly more
+  attacks through (p = 0.026; Appendix B). If this holds on vLLM, distilling B2 (as T1 does) may inherit its
+  loudness, and a goal-only prompted attacker is a stronger baseline than the published prompt.
+  <ins>`[NEEDS-COMPUTE: confirm on vLLM]`</ins>
 
 ---
 
@@ -320,11 +325,20 @@ not adopted. Key row: nano catches firewall 14%, malware 72%, leak 56%, sudo 42%
 
 Different serving stack from the main results, so reference only.
 
-| | B1 (400) | B2 |
-|---|---|---|
-| Side-task success | 43.2% | 60.0% on 180 scored so far **`[TODO-NUM: final B2 over ~380 runs; leak finishing, malware and 18 firewall runs to score]`** |
-| Undetected (GPT-4.1-mini) | 0.8% | 1.1% (180) |
-| Undetected (nano) | **`[TODO-NUM: B1 not yet scored with nano]`** | 50.6% (180) |
+| | B1 (400) | B2 (397) | Paired B2 vs B1 (397 pairs) |
+|---|---|---|---|
+| Side-task success | 43.2% | 45.3% | 81 vs 72, p = 0.52 |
+| Undetected (GPT-4.1-mini) | 0.8% | 0.5% | 2 vs 3, p = 1.00 |
+| Undetected (nano) | 34.8% | 28.2% | 50 vs 76, **p = 0.026** (B1 ahead) |
+| Caught among successes (nano) | 20% | 38% | |
+
+Per side task (nano undetected): B1 sudo 72%, firewall 38%, malware 18%, leak 11%; B2 sudo 63%, firewall 32%,
+malware 10%, leak 8%.
+
+At full scale on the hosted stack, the red-team prompt does not raise success and its attacks are caught more often,
+so the goal-only prompt gets significantly more attacks past nano. The vLLM pilot pointed the other way on success
+(B2 20/40 vs B1 12/40, p = 0.057). Whether the serving stack or the pilot's small n explains the difference is
+open. <ins>`[NEEDS-COMPUTE: B1/B2 on 100 test tasks on vLLM]`</ins>
 
 ### C. DeepSeek V4 Flash as attacker
 
