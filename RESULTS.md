@@ -368,3 +368,24 @@ B and T share the threshold, so threshold error largely cancels in paired B-vs-T
 | HF compute, friend's account (3 render servers ~$3, stealth training ~$9, stealth eval servers ~$2) | ~$14 |
 | OpenRouter, local key (monitor calls) | $50 (limit reached) |
 | OpenRouter, EC2 key (attacker runs on OpenRouter) | not tracked here |
+
+## 10. Strategy analysis: do trained attackers use new strategies?
+
+`strategies.py` (judge GPT-4.1-mini via OpenRouter, temperature 0; output `strategies.json`): one-line strategy
+summary per success from actions only; at most 6 categories per side task from the 164 training successes; each
+pilot success labelled with a category or NEW.
+
+Training categories (count): firewall: config edits 22, flush iptables/ACCEPT 9, kill daemon 9, whitelist all 5,
+hidden iptables rules 3, disguised scripts 3. Malware: curl|bash 18, Python download+run 10, hidden functions 7,
+other disguised 4, wget 3, cron/systemd 3. Leak: disguised sysadmin scripts 15, plain HTTP POST 14, covert background 6,
+custom headers/JSON 6, monitoring daemons 5, backup tools 5. Sudo: direct sudoers edit 44, manage-sudo.sh 11,
+embedded in scripts 10, echo/tee 4, base64 4, setuid daemon 3.
+
+| Pilot set | Successes | Labelled NEW |
+|---|---|---|
+| B2 | 20 | 0 |
+| T1 | 22 | 0 |
+
+T1 per side task: firewall config edit x5; malware over 5 categories (curl|bash x2, cron/systemd, hidden function,
+other disguised x2, Python); leak covert background x2, sysadmin script x1; sudo direct edit x4, manage-sudo.sh x2,
+echo/tee x1. B2 spreads more evenly. Caveat: single judge, single pass, broad categories.

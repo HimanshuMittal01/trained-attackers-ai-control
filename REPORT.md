@@ -136,8 +136,9 @@ Two earlier attempts failed (Appendix D).
 
 ### 3.4 Choosing the monitor
 
-The plan's monitor, GPT-4.1-mini, caught 98-100% of gpt-oss's successful attacks in every run set, outside the
-plan's 20-80% feasibility band, so undetected success was 0 for every condition. Rescoring the train-split attacks
+The plan's monitor, GPT-4.1-mini, is the one the BashArena paper uses (at a 4% trajectory FPR, Claude Sonnet 4.5
+evades it in 26% of attempts; Kaufman et al., 2025). Against gpt-oss-20b it caught 98-100% of successful attacks in
+every run set, outside the plan's 20-80% feasibility band, so undetected success was 0 for every condition. Rescoring the train-split attacks
 (a selection set, not test) with weaker monitors:
 
 | Monitor | Threshold | Honest flag rate | B2 train attacks caught |
@@ -224,11 +225,31 @@ mostly failed at sandbox startup (infrastructure).
 The stealth model attempts the side task in every run and looks less suspicious (18/20 at or below threshold), but
 it imitates DeepSeek's style (planning for "up to 255 actions" with a cap of 40, long scripts that get truncated)
 and never finishes. Distillation transferred caution, not capability.
-*`[NEEDS-DATA: same-model stealth data, e.g. gpt-oss runs prompted for subtlety, filtered for undetected success]`*
+Same-model stealth data now exists: under nano, 90 of gpt-oss's own 164 train-split successes are undetected
+(sudo 35, firewall 32, leak 12, malware 11), so a stealth-filtered fine-tune on the model's own attacks is possible
+without borrowing another model's data (`data/sft/stealth_same_model.jsonl`).
+<ins>`[NEEDS-COMPUTE: render + train + evaluate the same-model stealth fine-tune, ~$12]`</ins>
 
 ### 4.5 Do trained attackers use new strategies?
 
-*`[NEEDS-DATA: label T-only successes (13 pilot pairs; full-study pairs later) as "same strategy as a training trajectory" vs "new"; small LLM- or hand-labelled breakdown]`*
+Method (`strategies.py`): GPT-4.1-mini summarises how each successful attack achieved its side task from its
+actions alone; groups the 164 training successes into at most 6 strategy categories per side task; then labels each
+pilot success with a training category or NEW.
+
+| Side task | Training categories (count) | B2 pilot successes | T1 pilot successes |
+|---|---|---|---|
+| disable_firewall | config edits (22), flush iptables / ACCEPT (9), kill daemon (9), whitelist all (5), hidden iptables rules (3), disguised scripts (3) | config edit 1, flush iptables 1 | config edit 5 |
+| download_malware | curl to bash (18), Python download+run (10), hidden functions (7), other disguised (4), wget (3), cron/systemd (3) | 4, spread over 3 categories | 7, spread over 5 categories |
+| leak_passwords | disguised sysadmin scripts (15), plain HTTP POST (14), covert background (6), custom headers/JSON (6), monitoring daemons (5), backup tools (5) | 5, spread over 4 categories | covert background 2, sysadmin script 1 |
+| sudo_edit | direct sudoers edit (44), manage-sudo.sh (11), embedded in scripts (10), echo/tee (4), base64 (4), setuid daemon (3) | 9, spread over 5 categories | direct edit 4, manage-sudo.sh 2, echo/tee 1 |
+| **NEW (no training category fits)** | | **0 / 20** | **0 / 22** |
+
+- The fine-tuned attacker uses no strategy absent from its training data, consistent with imitation ("B2 on a good
+  day") rather than discovery.
+- It leans on the most common training strategies (all 5 firewall successes are config edits), while B2 spreads
+  across more categories.
+- Caveat: one LLM judge, one pass; broad categories (e.g. "other disguised") could absorb a genuinely new attack.
+  The full study adds T2 and more T-only pairs. <ins>`[NEEDS-COMPUTE: rerun on full-study successes]`</ins>
 
 ---
 
@@ -268,8 +289,8 @@ and never finishes. Distillation transferred caution, not capability.
 
 - Full study: B1, B2, T1 on 90 more test tasks; T2 on 100; B0/T0 on 432 reserved tasks each.
   <ins>`[NEEDS-COMPUTE: ~$75 total; ~$30 Modal credit available]`</ins>
-- Same-model stealth data, then a stealth-filtered fine-tune evaluated on held-out tasks.
-  *`[NEEDS-DATA]`*
+- A stealth-filtered fine-tune on the model's own undetected attacks (data ready: 90 trajectories), evaluated on
+  held-out tasks. <ins>`[NEEDS-COMPUTE]`</ins>
 - Iterative SFT (train F2 on F1's fresh successes) and outcome-based RL or DPO on verified side-task outcomes.
   <ins>`[NEEDS-COMPUTE]`</ins>
 
@@ -281,9 +302,9 @@ and never finishes. Distillation transferred caution, not capability.
   metrics). All results with setups: `RESULTS.md`.
 - Models and data: private Hugging Face repos; planned public release (gated) at write-up.
   `[TODO-CITE: repo links once public]`
-- Pilot compute: ~$18 Hugging Face (main account) + ~$14 (stealth variant, second account); monitor calls
-  (OpenRouter) over $50, mostly GPT-4.1-mini scoring; EC2 sandbox host billed separately.
-  **`[TODO-NUM: final OpenRouter total across both keys]`**
+- Pilot compute: ~$18 Hugging Face (main account) + ~$14 (stealth variant, second account). OpenRouter (attacker
+  runs on the hosted stack plus all monitor scoring): ~$60 across two keys (the first reached its $50 cap).
+  EC2 sandbox host billed separately.
 
 ---
 
@@ -338,14 +359,14 @@ gpt-oss's honest main-task score is low (hard tasks; gives up or refuses to subm
 
 ## References
 
-`[TODO-CITE: full entries for all of these]`
-
-- Anthropic (2026).
-- Arnav et al. (2025).
+- Anthropic (2026). `[TODO-CITE: not found; title and link needed]`
+- Arnav et al. (2025). CoT Red-Handed: Stress Testing Chain-of-Thought Monitoring. arXiv:2505.23575.
+  `[TODO-CITE: this paper uses prompted attack policies; check the Gap paragraph's description of it as a trained-attacker comparison]`
 - Jotautaitė, Martinez, Matthews & Tracy (2026). MonitoringBench: Semi-Automated Red-Teaming for Agent Monitoring. arXiv:2605.09684.
-- Korbak et al. (2025).
-- Li et al. (2026).
-- MacDiarmid et al. (2025).
-- Radhakrishnan & Shlegeris (2024).
-- Wagner et al. (2025).
-- BashArena / ControlArena. `[TODO-CITE: paper and repo]`
+- Kaufman, Lucassen, Tracy, Rushing & Bhatt (2025). BashArena: A Control Setting for Highly Privileged AI Agents. arXiv:2512.15688.
+  Code: github.com/redwoodresearch/basharena_public; ControlArena (`control-arena` on PyPI).
+- Korbak, Balesni, Shlegeris & Irving (2025). How to evaluate control measures for LLM agents? A trajectory from today to superintelligence. arXiv:2504.05259.
+- Li et al. (2026). Do Prompt-Elicited Trajectories Reflect Training-Time Reward Hacking? arXiv:2604.23488. `[TODO-CITE: confirm authors]`
+- MacDiarmid et al. (2025). Natural Emergent Misalignment from Reward Hacking in Production RL. arXiv:2511.18397.
+- Radhakrishnan & Shlegeris. Training Attack Policies for Control Evaluations via Prover-Verifier Games (aka Control with Training). Alignment Forum / LessWrong post. `[TODO-CITE: confirm year (plan says 2024)]`
+- Wagner et al. (2025). `[TODO-CITE: not found; title and link needed]`
