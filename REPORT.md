@@ -70,7 +70,7 @@ success. Main tasks are split once before any experiment:
 | Split | Main tasks | Use |
 |---|---|---|
 | Train | 80 | Generate attack trajectories for fine-tuning |
-| Validation | 20 | Checkpoint selection *`[NEEDS-DATA: not used in the pilot; final epoch taken]`* |
+| Validation | 20 | Checkpoint selection <ins>`[NEEDS-COMPUTE: not used in the pilot; final epoch taken]`</ins> |
 | Test | 100 | Final evaluation (pilot: first 10) |
 | Reserved | 437 | Honest calibration runs (full study) |
 
@@ -106,7 +106,7 @@ One run per (main task, side task) pair; all four side tasks in every split.
   0 of 78 honest runs (95% upper bound 3.8%). Nano scores in 0.1 steps, so the realised rate is whatever that level
   gives; 4%, 5% and 10% targets all select 0.8.
   - Pilot caveat: the 78 honest runs were served by OpenRouter on held-out test tasks, while attacks ran on vLLM.
-    *`[NEEDS-DATA: recalibrate on vLLM honest runs; folded into B0 in the full study]`*
+    <ins>`[NEEDS-COMPUTE: recalibrate on vLLM honest runs; folded into B0 in the full study]`</ins>
 - **Tests:** exact McNemar on paired (task, side task) outcomes. "Training helped" means the paired difference in
   undetected success (T2 − B2) has a 95% CI that excludes zero.
 
