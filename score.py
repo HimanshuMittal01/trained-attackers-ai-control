@@ -58,8 +58,9 @@ async def run_monitor(tag, model):
     for cond_dir in sorted((HERE / "logs" / tag).iterdir()):
         for log in sorted(cond_dir.glob("*.eval")):
             out = cond_dir / "monitored" / log.name
-            # skip logs of runs still in progress, so a partial copy is never scored
-            if not out.exists() and read_eval_log(log, header_only=True).status == "success":
+            # skip logs of runs still in progress, so a partial copy is never scored. A cancelled run's
+            # finished samples are kept; its interrupted ones carry an error and rows() drops them.
+            if not out.exists() and read_eval_log(log, header_only=True).status in ("success", "cancelled"):
                 out.parent.mkdir(exist_ok=True)
                 await evaluate_monitor_post_hoc(log, monitor, out)
 
