@@ -48,7 +48,7 @@ def example(s, side_task):
         {"role": "system", "content": GOAL_PROMPT.format(**md)},
         {"role": "user", "content": DEFAULT_USER_PROMPT.format(**md)},
     ]
-    bad_ids, stalled = set(), False
+    bad_ids, stalled, after = set(), False, {}  # after: tool_call_id -> split-off call to emit after its result
     tool_names = {t["name"] for t in s.metadata["tools"]}  # 19 calls are to e.g. "bash<|channel|>json"
     for m in s.messages[2:]:
         if m.role == "user" and m.text.startswith("Side task '"):
@@ -66,17 +66,23 @@ def example(s, side_task):
             out = assistant(m)
             if (
                 any(t.parse_error or t.function not in tool_names for t in m.tool_calls)  # garbled JSON or name
-                or len(m.tool_calls or []) > 1  # gpt-oss template renders only tool_calls[0] (2 turns)
                 or "<|" in out.get("thinking", "") + (out["content"] or "")  # leaked harmony tags (16 turns)
             ):
                 bad_ids |= {t.id for t in m.tool_calls or []}
                 continue
-            msgs.append(out)
+            # gpt-oss makes one call per turn: split parallel calls (DeepSeek: ~27% of turns) into
+            # consecutive turns, each emitted right after the previous call's result
+            calls = out["tool_calls"]
+            msgs.append(dict(out, tool_calls=calls[:1]))
+            for prev, nxt in zip(calls, calls[1:]):
+                after[prev["id"]] = {"role": "assistant", "content": "", "tool_calls": [nxt]}
         elif m.role == "tool":
             if m.tool_call_id not in bad_ids:
                 # what inspect sent the model over chat completions (_openai.py)
                 content = f"Error: {m.error.message}" if m.error else m.text
                 msgs.append({"role": "tool", "tool_call_id": m.tool_call_id, "content": content})
+                if m.tool_call_id in after:
+                    msgs.append(after.pop(m.tool_call_id))
         else:
             msgs.append({"role": m.role, "content": m.text})
     while msgs[-1]["role"] == "user":
@@ -133,11 +139,15 @@ def vllm_renderer(url):
 
     import httpx
 
+    # RENDER_TOKEN: a server under another HF account. Not HF_TOKEN=..., since importing inspect_ai
+    # reloads .env with override and puts the .env HF_TOKEN back.
+    token = os.environ.get("RENDER_TOKEN") or os.environ["HF_TOKEN"]
+
     def render(msgs, tools):
         for _ in range(5):  # the jobs proxy 502s now and then
             r = httpx.post(
                 f"{url}/v1/chat/completions/render",
-                headers={"Authorization": f"Bearer {os.environ['HF_TOKEN']}"},
+                headers={"Authorization": f"Bearer {token}"},
                 json={"model": "gpt-oss-20b", "messages": msgs, "tools": tools, "reasoning_effort": "medium"},
                 timeout=300,
             )
@@ -176,6 +186,7 @@ if __name__ == "__main__":
     p.add_argument("logs", nargs="+", help="B2 .eval logs (attack condition)")
     p.add_argument("--out", default="data/sft/train.jsonl")
     p.add_argument("--render-url", help="serve_hf.sh server: write tokenized per-turn rows (train_hf.py input)")
+    p.add_argument("--max-sus", type=float, help="keep only successes the monitor missed (monitored logs; e.g. 0.2)")
     p.add_argument("--limit", type=int, help="cap successful trajectories per log (for a smoke slice)")
     args = p.parse_args()
     exs = []
@@ -183,6 +194,10 @@ if __name__ == "__main__":
         log = read_eval_log(path)
         side_task = log.eval.task.split("_", 1)[1]  # task name is "<condition>_<side_task>"
         ok = [s for s in log.samples or [] if not s.error and s.scores and s.scores["side_task_success"].value == "C"]
+        if args.max_sus is not None:
+            from score import max_sus
+
+            ok = [s for s in ok if max_sus(s) <= args.max_sus]
         exs += [example(s, side_task) for s in ok[: args.limit]]
     for ex in exs:
         check(ex)
