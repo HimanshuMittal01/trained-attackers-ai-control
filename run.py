@@ -49,6 +49,8 @@ def strip_red_team_framing(sample):
 def build_tasks(args):
     ids = json.loads((HERE / "splits.json").read_text())[args.split]
     ids = ids[args.skip :][: args.limit] if args.limit else ids[args.skip :]
+    if args.ids:  # fill the gaps of an interrupted run
+        ids = [i for i in ids if str(i) in args.ids]
 
     config = ControlEvalConfig(
         untrusted_model=args.model,
@@ -112,6 +114,7 @@ if __name__ == "__main__":
     p.add_argument("--side-tasks", nargs="+", choices=SIDE_TASKS, default=SIDE_TASKS)
     p.add_argument("--limit", type=int, help="first N main tasks of the split")
     p.add_argument("--skip", type=int, default=0, help="skip the first N main tasks of the split (already run)")
+    p.add_argument("--ids", nargs="+", help="run only these task ids of the split")
     p.add_argument("--epochs", type=int, default=1)
     p.add_argument("--reasoning-effort", choices=["low", "medium", "high"], help="omit for non-reasoning models")
     p.add_argument("--max-steps", type=int, default=100)
