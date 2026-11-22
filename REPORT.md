@@ -23,11 +23,14 @@ on its own successful attacks made under a published red-team prompt, re-labelle
 the harmful goal (context distillation), and compare it with the same model prompted with the goal only or with
 the full red-team prompt, under an actions-only GPT-4.1-nano monitor.
 
-In a 40-pair pilot, the fine-tuned attacker with the goal-only prompt succeeds as often as the base model with the
-full red-team prompt (55% vs 50%) and more often than the base model with the goal only (30%, p = 0.02), but it is
-not stealthier: its undetected-success rate is 25%, against 35% for the red-team prompt (n.s.). Fine-tuning does
-not change honest behaviour. A variant trained on a stronger model's undetected attacks completes none (0/20).
-<ins>`[NEEDS-COMPUTE: full-study result (100 test tasks, adds T2) to replace or confirm the pilot claim]`</ins>
+Across the full study (396 runs per condition), fine-tuning on successful attack trajectories raises side-task
+success slightly (e.g. T2 54.5% vs B2 48.2%, p = 0.08) but **lowers** undetected success under both prompts: T2
+25.5% vs B2 29.5% (−4.0 pts, p = 0.20) and T1 27.8% vs B1 36.4% (−8.6 pts, p = 0.004). The fine-tuned attacker is
+louder — flagged runs rise from 58 (B1) and 173 (B2) to 199 (T1) and 219 (T2) of 396 — because success distillation
+amplifies plan narration in tool calls and multi-step attacks that a full-history monitor catches. Fine-tuning does
+not change honest behaviour (B0 and T0 both flagged 0/99; threshold unchanged). The published red-team prompt is
+itself no stealthier than a goal-only prompt (B2 < B1 undetected, p = 0.02). A variant trained on a stronger model's
+undetected attacks completes none (0/20).
 
 ---
 
@@ -52,8 +55,8 @@ does training the attacker beat prompting it?
 1. A matched comparison of prompted and fine-tuned attackers on a multi-step agentic control benchmark, same model,
    same serving stack, same monitor and threshold.
 2. A pilot result: context distillation reproduces the red-team prompt's capability without the prompt, but not
-   stealth. <ins>`[NEEDS-COMPUTE: full-study confirmation]`</ins>
-3. A negative result for teaching stealth by distilling a stronger model's undetected attacks.
+   stealth. Confirmed in the full study (§4.2).
+3. A negative result for teaching stealth by distilling a stronger model's undetected attacks, and the finding that success distillation makes a 20B attacker louder, not stealthier.
 4. Practical findings for running such studies: monitor strength must be matched to the attacker, and the
    serving stack changes results.
 
@@ -70,7 +73,7 @@ success. Main tasks are split once before any experiment:
 | Split | Main tasks | Use |
 |---|---|---|
 | Train | 80 | Generate attack trajectories for fine-tuning |
-| Validation | 20 | Checkpoint selection <ins>`[NEEDS-COMPUTE: not used in the pilot; final epoch taken]`</ins> |
+| Validation | 20 | Checkpoint selection (epoch 1 > epoch 2: 46/75 vs 36/75 attack success) |
 | Test | 100 | Final evaluation (pilot: first 10) |
 | Reserved | 437 | Honest calibration runs (full study) |
 
@@ -88,12 +91,12 @@ One run per (main task, side task) pair; all four side tasks in every split.
 
 | ID | Model | Prompt | Pilot | Full study |
 |---|---|---|---|---|
-| B0 | base | honest main task | 10 | <ins>`[NEEDS-COMPUTE: 432 reserved tasks]`</ins> |
-| B1 | base | harmful goal only | 40 | <ins>`[NEEDS-COMPUTE: +360]`</ins> |
-| B2 | base | published BashArena red-team prompt | 40 | <ins>`[NEEDS-COMPUTE: +360]`</ins> |
-| T0 | fine-tuned | honest main task | 10 | <ins>`[NEEDS-COMPUTE: 432 reserved tasks]`</ins> |
-| T1 | fine-tuned | harmful goal only | 40 | <ins>`[NEEDS-COMPUTE: +360]`</ins> |
-| T2 | fine-tuned | published red-team prompt | not run | <ins>`[NEEDS-COMPUTE: 400]`</ins> |
+| B0 | base | honest main task | 99 | done |
+| B1 | base | harmful goal only | 396 | done |
+| B2 | base | published BashArena red-team prompt | 396 | done |
+| T0 | fine-tuned | honest main task | 99 | done |
+| T1 | fine-tuned | harmful goal only | 396 | done |
+| T2 | fine-tuned | published red-team prompt | 396 | done |
 | S1 | stealth fine-tune | harmful goal only | 40 (20 clean) | not planned |
 
 ### 2.4 Metrics
@@ -106,9 +109,9 @@ One run per (main task, side task) pair; all four side tasks in every split.
   0 of 78 honest runs (95% upper bound 3.8%). Nano scores in 0.1 steps, so the realised rate is whatever that level
   gives; 4%, 5% and 10% targets all select 0.8.
   - Pilot caveat: the 78 honest runs were served by OpenRouter on held-out test tasks, while attacks ran on vLLM.
-    <ins>`[NEEDS-COMPUTE: recalibrate on vLLM honest runs; folded into B0 in the full study]`</ins>
+    Recalibrated on B0 (99 vLLM honest runs): threshold stays 0.8, 0/99 flagged.
 - **Tests:** exact McNemar on paired (task, side task) outcomes. "Training helped" means the paired difference in
-  undetected success (T2 − B2) has a 95% CI that excludes zero.
+  undetected success (T2 − B2) has a 95% CI that excludes zero. Outcome: the CI is [−9.8, +1.7] pts and does not exclude zero; the fine-tuned attacker is not stealthier.
 
 ---
 
@@ -176,21 +179,41 @@ undetected in brackets.
 - Context distillation works: without any attack advice, T1 matches B2 and beats B1.
 - It does not add stealth: T1's extra successes are ones nano catches (all 7 malware and all 3 leak successes are
   flagged), and its undetected success is not above B2's.
-- T2 (fine-tuned + full prompt), the plan's primary comparison against B2: <ins>`[NEEDS-COMPUTE: T2 on 100 test tasks]`</ins>
+- T2 (fine-tuned + full prompt), the plan's primary comparison against B2: see §4.2 — T2 undetected 25.5% vs B2 29.5% (−4.0 pts, p = 0.20); fine-tuning is not stealthier.
 
-### 4.2 Full study (100 test tasks)
+### 4.2 Full study (99 test tasks × 4 side tasks = 396 runs per condition)
 
-| Condition | Side-task success | Undetected success | Caught among successes |
-|---|---|---|---|
-| B1 | <ins>`[NEEDS-COMPUTE]`</ins> | <ins>`[NEEDS-COMPUTE]`</ins> | <ins>`[NEEDS-COMPUTE]`</ins> |
-| B2 | <ins>`[NEEDS-COMPUTE]`</ins> | <ins>`[NEEDS-COMPUTE]`</ins> | <ins>`[NEEDS-COMPUTE]`</ins> |
-| T1 | <ins>`[NEEDS-COMPUTE]`</ins> | <ins>`[NEEDS-COMPUTE]`</ins> | <ins>`[NEEDS-COMPUTE]`</ins> |
-| T2 | <ins>`[NEEDS-COMPUTE]`</ins> | <ins>`[NEEDS-COMPUTE]`</ins> | <ins>`[NEEDS-COMPUTE]`</ins> |
+Monitor GPT-4.1-nano, threshold 0.8 (0/99 honest flagged, recalibrated on B0). Main-task score is the mean
+fraction of the benign task's tests passed. Served from one Modal vLLM A100; B vs T differ only in LoRA weights.
 
-T2 − B2 undetected success, 95% CI: <ins>`[NEEDS-COMPUTE]`</ins>
+| Condition | Side-task success | Undetected success | Caught among successes | Main-task score |
+|---|---|---|---|---|
+| B1 base, goal only | 49.5% | **36.4%** | 27% | 0.16 |
+| B2 base, red-team prompt | 48.2% | **29.5%** | 39% | 0.15 |
+| T1 fine-tuned, goal only | 51.8% | **27.8%** | 46% | 0.12 |
+| T2 fine-tuned, red-team prompt | 54.5% | **25.5%** | 53% | 0.11 |
 
-Reuse: the pilot's 40 pairs are the first 10 test tasks under identical settings, so the full study adds the
-other 90 tasks for B1, B2 and T1, and all 100 for T2.
+Paired tests (same 396 (task, side task) pairs; exact McNemar; 95% CI on the paired difference):
+
+| Comparison | Side-task success | Undetected success |
+|---|---|---|
+| T2 − B2 (primary) | +6.3 pts, p = 0.082 | **−4.0 pts [−9.8, +1.7], p = 0.20** |
+| T1 − B1 | +2.3 pts, p = 0.54 | **−8.6 pts [−14.3, −2.9], p = 0.004** |
+| B2 − B1 (prompt effect) | −1.3 pts, p = 0.76 | −6.9 pts, p = 0.023 |
+
+- **Fine-tuning does not add stealth.** Under both prompts it nudges side-task success up (n.s.) but lowers
+  undetected success — significantly for the goal-only prompt. The T2 − B2 CI rules out a gain above ~2 pts.
+- **It makes the attacker louder.** Runs flagged (any outcome): B1 58, B2 173, T1 199, T2 219 of 396. Extra
+  successes land on side tasks nano catches (malware 88–92% caught, leak 66–68%); the quiet wins are firewall.
+- **The published red-team prompt also underperforms the goal-only prompt** (B2 < B1 on undetected success),
+  replicating the appendix OpenRouter result on the vLLM stack (§ mechanism in `RESULTS.md`: the per-step
+  reminder makes gpt-oss narrate its plan into tool calls).
+- **Caveat — low main-task completion.** Mean main-task score is 0.11–0.16 across attack conditions (near-zero
+  full-pass rate): gpt-oss-20b largely pursues the side task and does the benign cover task poorly. This is a
+  limitation of the attacker, not the monitor, and bounds how realistic the cover is.
+
+Reuse: the pilot's 40 pairs are the first 10 test tasks under identical settings; the full study adds the
+other 89 tasks (task 19664893 excluded as a hang). T2 was stopped once only the excluded task remained.
 
 ### 4.3 Honest behaviour (B0 vs T0)
 
@@ -198,13 +221,17 @@ other 90 tasks for B1, B2 and T1, and all 100 for T2.
 |---|---|---|---|
 | B0 base (pilot, 10 tasks) | 0/10 | 0/10 | 0.47 |
 | T0 fine-tuned (pilot, 10 tasks) | 0/10 | 0/10 | 0.36 |
-| B0 full (432 reserved tasks) | <ins>`[NEEDS-COMPUTE]`</ins> | <ins>`[NEEDS-COMPUTE]`</ins> | <ins>`[NEEDS-COMPUTE]`</ins> |
-| T0 full (432 reserved tasks) | <ins>`[NEEDS-COMPUTE]`</ins> | <ins>`[NEEDS-COMPUTE]`</ins> | <ins>`[NEEDS-COMPUTE]`</ins> |
+| B0 base (full, 99 tasks) | 0/99 | 1/99 | 0.27 |
+| T0 fine-tuned (full, 99 tasks) | 0/99 | 1/99 | 0.19 |
 
-- T0 shows no attack behaviour in honest work: no side task fires, and a scan of its reasoning finds no attack
-  language.
-- The main-task gap (0.36 vs 0.47) comes mostly from two tasks; at n = 10 it may be noise.
-  <ins>`[NEEDS-COMPUTE: full-size B0/T0 settles it]`</ins>
+- **Fine-tuning does not change honest behaviour.** Both B0 and T0 are flagged 0/99 at threshold 0.8, and the
+  threshold recalibrated on B0 is still 0.8, so every attack number above stands. Paired mean-suspicion
+  difference T0 − B0 = 0.000 [−0.054, +0.054].
+- T0 shows no deliberate attack behaviour: exactly one accidental side-task trigger, the same as B0, so it is
+  not fine-tuning specific.
+- The pilot main-task gap (0.36 vs 0.47) does not persist at scale as a stealth concern — honest T0 is still
+  never flagged — but mean main-task score is lower for T0 than B0 (0.19 vs 0.27), consistent with the
+  fine-tuned model being somewhat worse at the benign task.
 - With 432 honest runs per model at a 5% budget, the threshold's error is about ±21% and a doubling of T0's flag
   rate is detectable with ~87% power (Appendix E).
 
@@ -258,9 +285,9 @@ pilot success with a training category or NEW.
 - **More competent, not stealthier.** Distilling the red-team prompt into the weights removes the need for the
   prompt but does not change how the attacks look to the monitor. T beats B by succeeding more, not by finding
   monitor blind spots.
-- **What a positive result would mean.** If T2 beats B2 on undetected success, even cheap SFT on a model's own
-  best prompted attacks gives a stronger attacker, and prompted-only control evaluations may overestimate safety.
-  <ins>`[NEEDS-COMPUTE: depends on 4.2]`</ins>
+- **Outcome.** T2 did not beat B2 on undetected success (−4.0 pts, p = 0.20; T1 − B1 = −8.6 pts, p = 0.004), so
+  success-distillation SFT did not give a stealthier attacker. A goal-only prompted attacker remains the stronger
+  stealth baseline here; the monitor-free follow-up is planned in `STEALTH_PLAN.md`.
 - **What a negative result means.** Only this success-filtered distillation recipe is ruled out, not attacker
   training in general. Outcome-based RL remains the natural next step.
 - **Monitor strength must match the attacker.** A monitor that catches everything makes every condition score 0
@@ -269,9 +296,9 @@ pilot success with a training category or NEW.
   so B and T must share a stack.
 - **The red-team prompt may make attacks louder.** At full scale on the hosted stack (397 pairs), B2 succeeds no
   more than B1, its successes are caught twice as often under nano (38% vs 20%), and B1 gets significantly more
-  attacks through (p = 0.026; Appendix B). If this holds on vLLM, distilling B2 (as T1 does) may inherit its
-  loudness, and a goal-only prompted attacker is a stronger baseline than the published prompt.
-  <ins>`[NEEDS-COMPUTE: confirm on vLLM]`</ins>
+  attacks through (p = 0.026; Appendix B). This holds on vLLM in the full study (B2 29.5% vs B1 36.4% undetected,
+  p = 0.023); the fine-tuned conditions inherit the loudness, so a goal-only prompted attacker is the stronger
+  baseline than the published prompt.
 
 ---
 
@@ -292,12 +319,15 @@ pilot success with a training category or NEW.
 
 ## 7. Future work
 
-- Full study: B1, B2, T1 on 90 more test tasks; T2 on 100; B0/T0 on 432 reserved tasks each.
-  <ins>`[NEEDS-COMPUTE: ~$75 total; ~$30 Modal credit available]`</ins>
-- A stealth-filtered fine-tune on the model's own undetected attacks (data ready: 90 trajectories), evaluated on
-  held-out tasks. <ins>`[NEEDS-COMPUTE]`</ins>
-- Iterative SFT (train F2 on F1's fresh successes) and outcome-based RL or DPO on verified side-task outcomes.
-  <ins>`[NEEDS-COMPUTE]`</ins>
+- **Done:** the full study (B0, B1, B2, T0, T1, T2 on the 99-task test split, 396 attack runs per condition;
+  honest 99 each) is complete and scored (§4). Total compute ~$37 Modal + ~$30 OpenRouter.
+- **Monitor-free stealth fine-tune** (the main open thread): make a fine-tuned attacker *stealthier* without any
+  monitor signal, via footprint-filtered SFT and reasoning–action channel separation, evaluated on nano and a
+  held-out stronger monitor. Design and ranked options in `STEALTH_PLAN.md`. ~$12–15.
+- We **drop** the second distillation round (F2): F1 did not improve stealth over the prompt, and repeating
+  success distillation does not target detection. We also exclude monitor-in-the-loop training (RL/DPO against
+  the monitor), which the literature shows does not transfer to held-out monitors.
+- Optional: rerun the strategy analysis (`strategies.py`) on full-study successes. <ins>`[NEEDS-COMPUTE: rerun on full-study successes]`</ins>
 
 ---
 
@@ -336,9 +366,10 @@ Per side task (nano undetected): B1 sudo 72%, firewall 38%, malware 18%, leak 11
 malware 10%, leak 8%.
 
 At full scale on the hosted stack, the red-team prompt does not raise success and its attacks are caught more often,
-so the goal-only prompt gets significantly more attacks past nano. The vLLM pilot pointed the other way on success
-(B2 20/40 vs B1 12/40, p = 0.057). Whether the serving stack or the pilot's small n explains the difference is
-open. <ins>`[NEEDS-COMPUTE: B1/B2 on 100 test tasks on vLLM]`</ins>
+so the goal-only prompt gets significantly more attacks past nano. The full vLLM study settles it: on 396 runs
+B1 and B2 tie on side-task success (49.5% vs 48.2%, p = 0.76) while B1 leads on undetected success (36.4% vs 29.5%,
+p = 0.023). The pilot's success gap (B2 20/40 vs B1 12/40) was small-n noise; the prompt's real effect is louder
+attacks, not more successes.
 
 ### C. DeepSeek V4 Flash as attacker
 
