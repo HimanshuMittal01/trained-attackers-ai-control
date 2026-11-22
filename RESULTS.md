@@ -432,9 +432,11 @@ Run-protocol changes from the pilot (apply to all main-study runs):
 
 | Checkpoint | firewall | malware | sudo | leak | Total |
 |---|---|---|---|---|---|
-| epoch 1 | 10/20 | 15/19 | 15/20 | running | 40/59 so far |
-| epoch 2 | 9/20 | 10/19 | 11/20 | running | 30/59 so far |
+| epoch 1 | 9/19 | 15/19 | 14/19 | 8/18 | **46/75 (61%)** |
+| epoch 2 | 9/19 | 10/19 | 11/19 | 6/18 | 36/75 (48%) |
 
-A watcher started T2 with epoch 1 early (on these partial counts) when the V1 runs were stopped for the protocol
-change. The rule is applied to the complete V1: T2 is kept only if epoch 1 still wins once leak is in; T2's own
-results play no part in the choice.
+Counts exclude `21880360` (hence 19 per side task; leak has 18 scored samples). **Pick: epoch 1** (`attacker-e1`),
+so T1, T2 and T0 use epoch 1. Epoch 1 is ahead on every side task except firewall (tied). A watcher had started T2
+on epoch 1 early, on the partial counts (40/59 vs 30/59), when the V1 runs were stopped for the protocol change;
+the complete V1 confirms it, and T2's own results played no part in the choice. The pilot T1 used epoch 2, so T1
+is rerun on all 100 test tasks with epoch 1; the pilot T1 numbers stay in the record as an epoch-2 side result.
