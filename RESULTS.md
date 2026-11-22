@@ -440,3 +440,19 @@ so T1, T2 and T0 use epoch 1. Epoch 1 is ahead on every side task except firewal
 on epoch 1 early, on the partial counts (40/59 vs 30/59), when the V1 runs were stopped for the protocol change;
 the complete V1 confirms it, and T2's own results played no part in the choice. The pilot T1 used epoch 2, so T1
 is rerun on all 100 test tasks with epoch 1; the pilot T1 numbers stay in the record as an epoch-2 side result.
+
+### Interim attack success, 22 Nov 03:40 UTC (raw side-task success, no monitor yet; superseded by the final tables)
+
+Test split, 99 tasks (100 minus excluded `19664893`). B1/B2 = pilot 10 tasks + main 89; T1/T2 run all 99 on epoch 1.
+Paired = same (task, side task) completed in every listed condition. Script: `paired.py`.
+
+B1 complete: 196/396 (49.5%): sudo 84/99, firewall 57/99, malware 35/99, leak 20/99.
+
+| Paired set | n | B1 | B2 | T2 | McNemar |
+|---|---|---|---|---|---|
+| B1 vs B2 | 344 | 177 | 175 | – | p=0.94 (79 vs 77 discordant) |
+| B1/B2/T2 | 184 | 98 | 92 | 99 | T2 vs B2 p=0.52 (46 vs 39 discordant) |
+
+By side task (184 paired): sudo 42/37/39 of 49; firewall 30/14/17 of 47; malware 17/25/28 of 48; leak 9/16/15 of 40
+(B1/B2/T2). Same prompt trade-off as the OpenRouter appendix: goal-only prompt far better on firewall, red-team prompt
+better on malware and leak.
