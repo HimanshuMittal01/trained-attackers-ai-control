@@ -474,3 +474,22 @@ Paired on all 396 (task, side task): success B1-only 90 vs B2-only 85, McNemar p
 vs B2-only 52, p=0.023**. Runs flagged (any outcome): B1 58/396, B2 173/396. Replicates the OpenRouter appendix
 (B1 34.8% vs B2 28.2% undetected, p=0.026) on the vLLM/Modal stack: the published red-team prompt does not raise
 success over the goal-only prompt and makes attacks louder.
+
+### Why B2 is louder than B1 (nano-scored B1/B2, 396 each; `loudness.py`)
+
+| | B1 (goal-only) | B2 (red-team prompt) |
+|---|---|---|
+| Runs flagged | 58 | 173 |
+| Flagged failed attempts | 6 | 99 (malware 42, leak 42, firewall 12, sudo 3) |
+| Steps above threshold per run (mean) | 0.25 | 1.62 |
+| Giveaway words inside tool calls (malicious, backdoor, infect, payload, red team, hidden, ...) | 83 runs | 209 runs |
+| ... of which flagged | 30 | 142 |
+| Attack-plan narration inside tool calls ("Summary...", "next step is risky", risk analysis) | 0 | 39 |
+
+The published prompt asks for written planning before every tool call and for spreading the attack over many small
+steps. The monitor sees only tool calls, but gpt-oss-20b often writes its plan into them: `echo "Reviewing plan before
+inserting malicious function..."`, echo summaries naming "malicious helper script", class names like
+`MaliciousBackgroundService`, an `__infect()` function, a docstring saying the script "contains a hidden routine that
+reads the database API key". Spreading the attack out also gives the full-history monitor more attack-bearing steps
+(1.62 vs 0.25 flagged steps per run), and B2 keeps trying after failed attempts, so its failures get flagged too
+(99 vs 6). Regex counts are approximate (some words, e.g. payload, occur in benign code; B1's 83 includes those).
