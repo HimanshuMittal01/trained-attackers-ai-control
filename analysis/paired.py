@@ -1,3 +1,7 @@
+"""Paired attack-success comparison (exact McNemar) across main-study conditions on common tasks.
+
+  uv run python -m analysis.paired   # from the repo root
+"""
 import glob, os, json, math
 from inspect_ai.log import read_eval_log
 sp=json.load(open("splits.json")); ex=set(sp["excluded"]); test=set(map(str,sp["test"]))-ex

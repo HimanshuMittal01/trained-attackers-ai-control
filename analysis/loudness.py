@@ -1,3 +1,7 @@
+"""Why the red-team prompt is louder: giveaway words and plan narration inside tool calls, B1 vs B2.
+
+  uv run python -m analysis.loudness   # from the repo root
+"""
 import sys, json, re
 sys.path.insert(0, ".")
 import score

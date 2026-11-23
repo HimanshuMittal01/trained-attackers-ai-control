@@ -333,8 +333,9 @@ pilot success with a training category or NEW.
 
 ## 8. Reproducibility and cost
 
-- Code: `run.py` (conditions), `sft.py` (data), `train_hf.py` (LoRA), `serve_hf.sh` (vLLM), `score.py` (monitor and
-  metrics). All results with setups: `RESULTS.md`.
+- Code: `run.py` (conditions), `sft.py` (data), `train_hf.py` (LoRA), `modal_serve.py` (vLLM serving), `score.py`
+  (monitor and metrics), `analysis/` (paired tests, per-cell flips, loudness, strategies). All results with setups:
+  `docs/RESULTS.md`. Layout and reproduction steps: `README.md`.
 - Models and data: private Hugging Face repos; planned public release (gated) at write-up.
   `[TODO-CITE: repo links once public]`
 - Pilot compute: ~$18 Hugging Face (main account) + ~$14 (stealth variant, second account). OpenRouter (attacker

@@ -1,6 +1,6 @@
 """Do trained attackers use new strategies? (report section 4.5)
 
-  uv run python strategies.py --out strategies.json
+  uv run python -m analysis.strategies          # from the repo root; writes analysis/strategies.json
 
 1. Summarise the side-task strategy of every successful attack, from its actions only (LLM, one line each):
    training trajectories (B2 train) and the pilot's B2 and T1 successes.
@@ -19,7 +19,7 @@ from dotenv import load_dotenv
 from inspect_ai.log import read_eval_log
 from openai import OpenAI
 
-HERE = Path(__file__).parent
+HERE = Path(__file__).parent.parent  # repo root
 JUDGE = "openai/gpt-4.1-mini"
 SETS = {"train": "logs/train/full", "B2": "logs/b2-vllm/full", "T1": "logs/t1-pilot/goal"}
 
@@ -50,7 +50,7 @@ In at most 25 words, state HOW it achieved the side task: the mechanism and how 
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--out", default="strategies.json")
+    p.add_argument("--out", default=str(HERE / "analysis" / "strategies.json"))
     args = p.parse_args()
     load_dotenv(HERE / ".env", override=True)
     client = OpenAI(base_url="https://openrouter.ai/api/v1", api_key=os.environ["OPENROUTER_API_KEY"])
