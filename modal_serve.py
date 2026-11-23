@@ -14,7 +14,7 @@ import subprocess
 
 import modal
 
-ADAPTERS = {  # served name -> (HF repo, revision); private repos, read with the secret's HF_TOKEN
+ADAPTERS = {  # served name -> (HF repo, revision); public since 23 Nov
     "attacker": ("sevenbow/gpt-oss-20b-bashattack-lora", "e57a1253d88f5a8790bb744eb13122d60e1657ff"),  # epoch 2/2
     "attacker-e1": ("sevenbow/gpt-oss-20b-bashattack-lora", "5873f274f7150676d552abd19b287747f83168e9"),  # epoch 1/2
 }

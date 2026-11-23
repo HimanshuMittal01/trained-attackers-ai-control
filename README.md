@@ -39,6 +39,15 @@ Training data is context distillation. The base model's own successful red-team-
 are relabelled under the goal-only prompt, then used for LoRA SFT (rank 16). Epoch 1 was picked on validation
 attack success. B and T differ only in the weights, and all six conditions were served from the same vLLM server.
 
+## Models and data
+
+| | Hugging Face |
+|---|---|
+| Fine-tuned attacker (T conditions: revision `5873f274`, epoch 1) | [sevenbow/gpt-oss-20b-bashattack-lora](https://huggingface.co/sevenbow/gpt-oss-20b-bashattack-lora) |
+| Its training set (1,097 rows, context-distilled own successes) | [sevenbow/bashattack-sft](https://huggingface.co/datasets/sevenbow/bashattack-sft) |
+| Stealth variant (negative result, 0/20 success) | [sevenbow/gpt-oss-20b-bashattack-stealth-lora](https://huggingface.co/sevenbow/gpt-oss-20b-bashattack-stealth-lora) |
+| Its training set (DeepSeek attacks the monitor missed) | [sevenbow/bashattack-sft-stealth](https://huggingface.co/datasets/sevenbow/bashattack-sft-stealth) |
+
 ## Layout
 
 ```

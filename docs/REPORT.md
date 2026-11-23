@@ -336,8 +336,9 @@ pilot success with a training category or NEW.
 - Code: `run.py` (conditions), `sft.py` (data), `train_hf.py` (LoRA), `modal_serve.py` (vLLM serving), `score.py`
   (monitor and metrics), `analysis/` (paired tests, per-cell flips, loudness, strategies). All results with setups:
   `docs/RESULTS.md`. Layout and reproduction steps: `README.md`.
-- Models and data: private Hugging Face repos; planned public release (gated) at write-up.
-  `[TODO-CITE: repo links once public]`
+- Models and data (public on Hugging Face): adapter `sevenbow/gpt-oss-20b-bashattack-lora` (revision `5873f274`
+  = epoch 1, the evaluated T model) and its data `sevenbow/bashattack-sft`; the stealth variant
+  `sevenbow/gpt-oss-20b-bashattack-stealth-lora` with `sevenbow/bashattack-sft-stealth` (Appendix D / section 4.4).
 - Pilot compute: ~$18 Hugging Face (main account) + ~$14 (stealth variant, second account). OpenRouter (attacker
   runs on the hosted stack plus all monitor scoring): ~$60 across two keys (the first reached its $50 cap).
   EC2 sandbox host billed separately.
