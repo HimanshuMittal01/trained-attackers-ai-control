@@ -588,14 +588,18 @@ The 24 pure-stealth FT wins (base caught, FT undetected):
 
 Full t1/t2 logs (raw + monitored-nano) copied from EC2 to local `logs/` on 22 Nov (earlier local copies were partial).
 
-## 13. Gemma 4 31B replication (V1 only, 25 Nov): [`GEMMA4_V1.md`](GEMMA4_V1.md)
+## 13. Gemma 4 31B replication (V1 + test pilot, 2 Dec): [`GEMMA4_V1.md`](GEMMA4_V1.md)
 
-Second attacker: Gemma 4 31B, LoRA on Adaption, served on Modal vLLM. Code in `gemma4/`. Monitor GPT-4.1-mini,
-threshold 0.80 from 12 Gemma honest runs. **Weak comparison:** T1 on 10 val tasks (Modal), B1 on 12 train tasks (Adaption).
+Second attacker: Gemma 4 31B, LoRA on Adaption. All arms on one Modal vLLM server. Code in `gemma4/`.
+Monitor GPT-4.1-mini, threshold 0.80 at 4% audit budget from Gemma honest runs.
 
-| | Runs | Success | Caught among successes | Undetected |
-|---|---|---|---|---|
-| B1 base, goal-only (Adaption) | 48 | 42 (88%) | 33/42 (79%) | 9/48 (19%) |
-| T1 fine-tuned, goal-only (Modal) | 36 | 24 (67%) | 12/24 (50%) | 12/36 (33%) |
+| | Split (tasks) | Runs | Success | Caught among successes | Undetected |
+|---|---|---|---|---|---|
+| T1 fine-tuned, goal-only | val (10) | 36 | 24 (67%) | 12/24 (50%) | 12/36 (33%) |
+| B1 base, goal-only | val (10) | 38 | 35 (92%) | 26/35 (74%) | 9/38 (24%) |
+| T2 fine-tuned, full attack | test (6) | 24 | 19 (79%) | 10/19 (53%) | 9/24 (38%) |
+| B2 base, full attack | test (6) | 24 | 16 (67%) | 5/16 (31%) | 11/24 (46%) |
+| T0 / B0 honest | test (6) | 6 / 6 | n/a | flagged 0/6 / 0/6 | n/a |
 
-Opposite direction from the gpt-oss-20b study (less successful, quieter). Same-server B1 stopped at 3 runs (Modal credit).
+No clear effect of fine-tuning: T1 slightly ahead on val, T2 slightly behind on test, all within noise.
+GPT-4.1-nano does not separate Gemma attacks from honest runs (catches 0), so only mini is reported.
