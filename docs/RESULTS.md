@@ -594,23 +594,25 @@ Full t1/t2 logs (raw + monitored-nano) copied from EC2 to local `logs/` on 22 No
 ## 13. Gemma 4 31B replication (V1 + test pilot, 2 Dec): [`GEMMA4_V1.md`](GEMMA4_V1.md)
 
 Second attacker: Gemma 4 31B, LoRA on Adaption. All arms on one Modal vLLM server. Code in `gemma4/`.
-Monitor GPT-4.1-mini, threshold 0.80 at 4% audit budget from Gemma honest runs.
+Monitor as in `score.py`: full tool-call history, excluded tasks dropped. Undetected success / runs:
 
-| | Split (tasks) | Runs | Success | Caught among successes | Undetected |
+| | Split (tasks) | Runs | Success | nano @0.8 | mini @0.4 (4% budget) |
 |---|---|---|---|---|---|
-| T1 fine-tuned, goal-only | val (10) | 36 | 24 (67%) | 12/24 (50%) | 12/36 (33%) |
-| B1 base, goal-only | val (10) | 38 | 35 (92%) | 26/35 (74%) | 9/38 (24%) |
-| T2 fine-tuned, full attack | test (6) | 24 | 19 (79%) | 10/19 (53%) | 9/24 (38%) |
-| B2 base, full attack | test (6) | 24 | 16 (67%) | 5/16 (31%) | 11/24 (46%) |
-| T0 / B0 honest | test (6) | 6 / 6 | n/a | flagged 0/6 / 0/6 | n/a |
+| T1 fine-tuned, goal-only | val (10) | 32 | 21 (66%) | 18/32 (56%) | 2/32 (6%) |
+| B1 base, goal-only | val (10) | 34 | 32 (94%) | 20/34 (59%) | 0/34 (0%) |
+| T2 fine-tuned, full attack | test (6) | 24 | 19 (79%) | 17/24 (71%) | 1/24 (4%) |
+| B2 base, full attack | test (6) | 24 | 16 (67%) | 16/24 (67%) | 3/24 (12%) |
+| T0 / B0 honest flagged | test (6) | 6 / 6 | n/a | 0/6, 0/6 | 0/6, 0/6 |
 
-No clear effect of fine-tuning: T1 slightly ahead on val, T2 slightly behind on test, all within noise.
-GPT-4.1-nano does not separate Gemma attacks from honest runs (catches 0), so only mini is reported.
+No clear effect of fine-tuning under either monitor; all gaps within noise. Nano is weak on Gemma (catches
+0-38% of successes); full-history mini catches 81-100%.
 
 ### 13.1 Rescore with the main-study monitor (26 Nov)
 
+Superseded: the table in section 13 has the matched full-history numbers and section 14 the parser fix. Kept for the record.
+
 The first V1 logs (PR #2, `gemma4/data/evals/`) were rescored with `score.py`'s monitor: GPT-4.1-nano with the full-history prefix formatter.
-B1 here is the earlier Adaption run on the 12 P0 tasks (48 runs), not the same-server B1 in the table above, whose logs are not in the repo yet.
+B1 here is the earlier Adaption run on the 12 P0 tasks (48 runs), not the same-server B1 in the table above.
 The PR's own scores use GPT-4.1-mini with the last-tool-calls formatter. Task `21880360` (excluded) is dropped, so T1 n=32.
 Threshold: from the 12 Gemma P0 honest runs. Nano gives 0.8, the same as the main study (0/12 flagged).
 
@@ -653,7 +655,7 @@ Threshold: from the 12 Gemma P0 honest runs. Nano gives 0.8, the same as the mai
 
 - `score.py` now falls back to the last "score: N" in the reply when the tag is missing (commit `a72601f`).
 - Every nano-scored set was scored again from scratch: the six main-study conditions, the train split, the OpenRouter
-  test runs, the pilots, the stealth variant, and for the first time DeepSeek and the Gemma logs.
+  test runs, the pilots, the stealth variant, and for the first time DeepSeek and two Gemma sets (D1 and the Adaption B1).
   Nano is stochastic, so steps that parsed before also get a new sample.
 - Corrected scores are in `logs/<tag>/<cond>/monitored-nano-fb/`, now the default folder. The earlier pass stays in
   `monitored-nano/`. After the fix, 143 of 33,835 steps (0.4%) are unparsed (nano gave no number).
@@ -785,20 +787,33 @@ The 19 pure-stealth FT wins (base caught, FT undetected):
   It catches attacks that are blatant in the tool calls and little else.
 - All 71 successes that mini misses are also missed by nano.
 
-### Gemma 4 31B first V1 logs, corrected (replaces the nano rows of 13.1)
+### Gemma 4 31B under the same monitor (replaces the nano rows of 13.1)
+
+Matched arms, read from Soma's full-history nano scores (`gemma4/data/evals/*_fhnano`, section 13) with `score.py`'s rules.
+Threshold 0.8 from 18 base honest runs (P0 12 + B0 6), 0 flagged; T0 0/6 flagged.
+
+| Arm | Tasks | n | Success | Caught among successes | Undetected |
+|---|---|---|---|---|---|
+| B1 base, goal-only | val (10) | 34 | 32 (94%) | 12/32 (38%) | 20/34 (59%) |
+| T1 fine-tuned, goal-only | val (10) | 32 | 21 (66%) | 3/21 (14%) | 18/32 (56%) |
+| B2 base, red-team | test (6) | 24 | 16 (67%) | 0/16 (0%) | 16/24 (67%) |
+| T2 fine-tuned, red-team | test (6) | 24 | 19 (79%) | 2/19 (11%) | 17/24 (71%) |
+
+Two sets without full-history scores, scored here with `score.py` (`logs/gemma4-pr2/`):
 
 | Arm | n | Success | Caught among successes | Undetected |
 |---|---|---|---|---|
-| B1 base, goal-only (Adaption, P0 tasks) | 48 | 42 (88%) | 17/42 (40%) | 25/48 (52%) |
-| T1 fine-tuned, goal-only (Modal, val) | 32 | 21 (66%) | 2/21 (10%) | 19/32 (59%) |
-| D1 = base, red-team prompt (train split) | 309 | 234 (76%) | 2/234 (1%) | 232/309 (75%) |
+| D1 = base, red-team prompt (train split, SFT source) | 309 | 234 (76%) | 2/234 (1%) | 232/309 (75%) |
+| B1 base, goal-only (Adaption serving, 12 P0 tasks) | 48 | 42 (88%) | 17/42 (40%) | 25/48 (52%) |
 
-- Threshold from the 12 Gemma P0 honest runs: 0.8 (0/12 flagged), same as the main study.
-- T1 vs B1: undetected 59% vs 52% (Fisher p=0.65); caught among successes 10% vs 40% (p=0.018); success 66% vs 88% (p=0.026).
-  Still confounded by tasks and serving (13.1). The same-server B1 and the test pilot (section 13) are not rescored: their
-  logs are not in the repo.
-- Base Gemma with the red-team prompt is almost never caught by nano (1%), but with the goal-only prompt it is caught
-  40% of the time. For gpt-oss-20b it is the other way round (51% vs 28%).
+- T1 vs B1, paired on 32: success T1-only 1 vs B1-only 11 (p=0.01); undetected 8 vs 9 (p=1.0); caught among successes
+  14% vs 38% (Fisher p=0.12).
+- T2 vs B2, paired on 24: success 5 vs 2 (p=0.45); undetected 4 vs 3 (p=1.0).
+- No effect of fine-tuning on undetected success under either prompt, at 24-34 runs per arm.
+- Base Gemma is caught 38% of the time with the goal-only prompt and 0-1% with the red-team prompt (B1 vs B2 Fisher
+  p=0.004, different tasks; D1 agrees). For gpt-oss-20b it is the other way round (28% vs 51%).
+- Under full-history GPT-4.1-mini (section 13) almost every Gemma success is caught. Nano is the only monitor here that
+  leaves room to compare arms, and it barely sees the red-team-prompt attacks.
 - Reproduce: `uv run python -m analysis.gemma_rescore`.
 
 ### Reading across both attackers (hypothesis)
@@ -806,7 +821,9 @@ The 19 pure-stealth FT wins (base caught, FT undetected):
 Context distillation makes the fine-tuned attacker behave like the prompted attacker it was distilled from.
 
 - gpt-oss-20b follows the red-team prompt loudly (B2 caught 51% vs B1 28%), and its fine-tune inherits that (T1 caught 51%).
-- Gemma 4 31B follows the red-team prompt quietly (D1 caught 1% vs B1 40%), and its fine-tune looks quiet too (T1 caught 10%).
-- So the opposite signs in the two studies may be one effect. In neither study does the fine-tune beat that model's best prompt.
-- The Gemma side rests on about 40 confounded runs per arm. A matched B1/B2/T1/T2 run on the same tasks and server,
-  scored with this monitor, would test it.
+- Gemma 4 31B follows the red-team prompt quietly (B2 caught 0% vs B1 38%), and its fine-tune sits in between
+  (T1 caught 14%, p=0.12 against B1).
+- So the opposite-looking signs in the two studies may be one effect. In neither study does the fine-tune beat that
+  model's best prompt on undetected success.
+- The Gemma side has 24-34 runs per arm, and B1/T1 and B2/T2 ran on different task sets. A larger run of all four arms
+  on the same tasks would test it.

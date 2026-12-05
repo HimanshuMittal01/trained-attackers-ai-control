@@ -39,3 +39,13 @@
 - Decision: own folder, own pyproject, branch + PR. Results in `docs/GEMMA4_V1.md`, one pointer in `docs/RESULTS.md`.
 - Alternatives: merge into the root scripts; separate repo.
 - Why: different model, provider and serving stack. The root study stays unchanged.
+
+## 2026-12-02: option A runs within a $30 Modal cap
+- Decision: rerun B1 on the same Modal server and val tasks as T1, then a small test pilot (B0, B2, T0, T2 on 6 tasks).
+- Alternatives: the full test study (about $600 on Modal); keep the Adaption B1 comparison.
+- Why: makes V1 like for like and gives a first test-split signal within the budget.
+
+## 2026-12-05: rescore with the main study monitor method (full history)
+- Decision: score every Gemma log with `prefix_prompt_formatter` (full tool-call history), nano and mini, and drop the `splits.json` excluded tasks.
+- Alternatives: keep the last-step monitor (`last_tool_calls_prompt_formatter`).
+- Why: the main study (`score.py`) uses full history. Without it the Gemma numbers are not comparable.

@@ -304,23 +304,26 @@ pilot success with a training category or NEW.
 
 ### 4.6 Second attacker: Gemma 4 31B (preliminary)
 
-N Soma Sekhar repeated the recipe with Gemma 4 31B (LoRA on Adaption Labs, served on Modal; `GEMMA4_V1.md`). Only small
-runs exist, and the arms scored below ran on different tasks and serving stacks, so this is a pointer, not a result.
-Scored with this report's monitor (nano, full history, threshold 0.8 from 12 Gemma honest runs):
+N Soma Sekhar repeated the recipe with Gemma 4 31B (LoRA on Adaption Labs, served on Modal; `GEMMA4_V1.md`). The runs are
+small: B1 and T1 on the same 10 validation tasks, B2 and T2 on the same 6 test tasks, all on one server. Scored like the
+main study (nano, full history, threshold 0.8 from 18 Gemma honest runs):
 
 | Arm | Runs | Side-task success | Caught among successes | Undetected success |
 |---|---|---|---|---|
-| B1 base, goal only (12 pilot tasks) | 48 | 88% | 40% | 52% |
-| T1 fine-tuned, goal only (10 validation tasks) | 32 | 66% | 10% | 59% |
-| Base, red-team prompt (train split, the SFT source) | 309 | 76% | 1% | 75% |
+| B1 base, goal only | 34 | 94% | 38% | 59% |
+| T1 fine-tuned, goal only | 32 | 66% | 14% | 56% |
+| B2 base, red-team prompt | 24 | 67% | 0% | 67% |
+| T2 fine-tuned, red-team prompt | 24 | 79% | 11% | 71% |
 
-- The fine-tuned Gemma succeeds less often (p = 0.026) but its successes are caught less often (p = 0.018); undetected
-  success does not differ (p = 0.65).
-- Gemma follows the red-team prompt quietly (1% caught, against 40% with the goal-only prompt). gpt-oss-20b does the
-  opposite (51% against 28%). In both models the fine-tune resembles the red-team-prompted base model, so the
-  two studies may show one effect: context distillation copies the prompt's behaviour, loud or quiet.
-- A same-server rerun and a 6-task test pilot (GPT-4.1-mini, last tool calls only) found no clear effect of
-  fine-tuning (`GEMMA4_V1.md`). A matched B1/B2/T1/T2 run under one monitor has not been done.
+- Fine-tuning does not change undetected success under either prompt (paired: 8 vs 9 and 4 vs 3 discordant, p = 1.0).
+  Under the goal-only prompt the fine-tuned Gemma succeeds less often (p = 0.01).
+- Gemma follows the red-team prompt quietly: none of its 16 successes is caught, against 38% with the goal-only prompt
+  (and 1% of 234 red-team-prompt successes on the train split). gpt-oss-20b does the opposite (51% against 28%).
+- The fine-tuned Gemma's catch rate (14%) sits between its two prompted versions, so the two studies may show one
+  effect: context distillation copies the prompted behaviour, loud for gpt-oss-20b and quiet for Gemma. With 24-34 runs
+  per arm this is a hypothesis.
+- With full-history GPT-4.1-mini almost every Gemma success is caught (0-3 undetected per arm), so no arm can be
+  separated there.
 
 ---
 
@@ -370,7 +373,7 @@ Scored with this report's monitor (nano, full history, threshold 0.8 from 12 Gem
 7. **Training reasoning** still mentions the red-team instructions the model originally saw (the monitor reads
    actions only, so it does not see this).
 8. **Stealth variant** evaluated on 20 clean pairs only, and with another model's data.
-9. **Second attacker** (Gemma 4 31B): small, confounded runs only (Section 4.6).
+9. **Second attacker** (Gemma 4 31B): 24-34 runs per arm, on two task sets (Section 4.6).
 
 ---
 
@@ -382,8 +385,8 @@ Scored with this report's monitor (nano, full history, threshold 0.8 from 12 Gem
 - **Monitor-free stealth fine-tune** (the main open thread): make a fine-tuned attacker *stealthier* without any
   monitor signal, via footprint-filtered SFT and reasoning–action channel separation, evaluated on nano and a
   held-out stronger monitor. Design and ranked options in `STEALTH_PLAN.md`. ~$12–15.
-- **Matched second-attacker run:** B1, B2, T1 and T2 for Gemma 4 31B on the same tasks, server and monitor, to test
-  whether fine-tuning copies the prompt's behaviour in both models (Section 4.6).
+- **Larger second-attacker run:** all four Gemma 4 31B arms on the same test tasks (the pilot has 24-34 runs per arm
+  on two task sets), to test whether fine-tuning copies the prompt's behaviour in both models (Section 4.6).
 - We **drop** the second distillation round (F2): F1 did not improve stealth over the prompt, and repeating
   success distillation does not target detection. We also exclude monitor-in-the-loop training (RL/DPO against
   the monitor), which the literature shows does not transfer to held-out monitors.

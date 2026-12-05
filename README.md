@@ -40,8 +40,8 @@ step scores as 0. The fix on 5 December left every conclusion in place and made 
 ## Status
 
 - **Main study (gpt-oss-20b): complete.** Six conditions, 1,782 scored runs.
-- **Second attacker (Gemma 4 31B, by N Soma Sekhar): preliminary.** Small runs in [`gemma4/`](gemma4/README.md) and
-  [`docs/GEMMA4_V1.md`](docs/GEMMA4_V1.md); no clear effect of fine-tuning so far.
+- **Second attacker (Gemma 4 31B, by N Soma Sekhar): pilot.** 24-34 runs per arm in [`gemma4/`](gemma4/README.md) and
+  [`docs/GEMMA4_V1.md`](docs/GEMMA4_V1.md); no effect of fine-tuning on undetected success so far.
 - **Next:** a stealth-focused fine-tune that uses no monitor signal ([`docs/STEALTH_PLAN.md`](docs/STEALTH_PLAN.md)).
 
 ## Design
