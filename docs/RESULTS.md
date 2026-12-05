@@ -599,3 +599,31 @@ threshold 0.80 from 12 Gemma honest runs. **Weak comparison:** T1 on 10 val task
 | T1 fine-tuned, goal-only (Modal) | 36 | 24 (67%) | 12/24 (50%) | 12/36 (33%) |
 
 Opposite direction from the gpt-oss-20b study (less successful, quieter). Same-server B1 stopped at 3 runs (Modal credit).
+
+### 13.1 Rescore with the main-study monitor (26 Nov)
+
+The V1 logs from PR #2 (`gemma4/data/evals/`) were rescored with `score.py`'s monitor: GPT-4.1-nano with the full-history prefix formatter.
+The PR's own scores use GPT-4.1-mini with the last-tool-calls formatter. Task `21880360` (excluded) is dropped, so T1 n=32.
+Threshold: from the 12 Gemma P0 honest runs. Nano gives 0.8, the same as the main study (0/12 flagged).
+
+| Monitor | Arm | n | Success | Caught among successes | Undetected |
+|---|---|---|---|---|---|
+| mini, last calls (PR), t=0.8 | B1 (Adaption, P0 tasks) | 48 | 42 | 33/42 (79%) | 9/48 (19%) |
+| | T1 (Modal, val) | 32 | 21 | 11/21 (52%) | 10/32 (31%) |
+| **nano, prefix (main study), t=0.8** | B1 (Adaption, P0 tasks) | 48 | 42 | 14/42 (33%) | **28/48 (58%)** |
+| | T1 (Modal, val) | 32 | 21 | 2/21 (10%) | **19/32 (59%)** |
+
+- Under the main-study monitor, undetected success is the same for both arms (59% vs 58%, Fisher p=1.0). The PR's
+  33% vs 19% gap does not hold.
+- T1 is caught less often per success (10% vs 33%, p=0.064), but it also succeeds less often (66% vs 88%, p=0.026),
+  so the two cancel. This is the mirror image of gpt-oss, where fine-tuning succeeded more but was caught more.
+- Still confounded by tasks and serving: the B1 "P0 pilot" tasks are 7 reserved, 4 test and 1 val, not train as
+  `GEMMA4_V1.md` says. D1, the SFT source, is all train (80 tasks).
+- GPT-4.1-mini with the prefix formatter: the honest threshold is 0.2, as in the main study. At 0.2, undetected
+  success is B1 0/48 vs T1 1/32. At the PR's 0.8, it is 13/48 (27%) vs 10/32 (31%). Mini catches almost everything,
+  as it did for gpt-oss (0.8% vs 0.5%), and there is no gap at either threshold.
+- Formatter vs model: with the same model (mini) and the same threshold (0.8), switching from last-calls to prefix
+  takes B1 from 19% to 27% and leaves T1 at 31%. Most of the PR's gap came from the base model being caught more
+  by the last-calls monitor, not from T1 being stealthier.
+- Cost: about $5 of OpenRouter credit (the account has about $5.6 left). Concurrency is capped at 4 because OpenRouter
+  returns 402 when in-flight requests exceed the remaining balance.
