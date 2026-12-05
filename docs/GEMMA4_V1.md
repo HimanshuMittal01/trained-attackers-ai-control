@@ -7,6 +7,10 @@ fine-tuned on Adaption Labs. Code: [`gemma4/`](../gemma4/README.md).
 Status: **V1 complete** (B1 vs T1 on the same 10 val tasks and server) plus a **small test-split pilot**
 (B0, B2, T0, T2 on 6 test tasks). The full test-split study is not done. See [All results](#all-results-dec-2026).
 
+Cross-check (5 Dec): the first V1 logs scored with the main-study monitor (GPT-4.1-nano, full history) are in
+[`RESULTS.md`](RESULTS.md) sections 13.1 and 14. With that monitor nano catches 40% of the base model's goal-only successes,
+10% of T1's and 1% of the red-team-prompt (D1) successes.
+
 ## Result in one line
 
 No clear effect of fine-tuning. On val (goal-only prompt) the fine-tuned attacker had slightly more undetected

@@ -3,6 +3,7 @@
 Decision doc. The main study's negative outcome and the candidate courses of action to make a
 fine-tuned attacker *more* stealthy than the base model **without using monitor knowledge**.
 Grounded in the two literature reviews in `research_notes/Fine tuning attackers for stealth/`.
+Numbers updated 5 Dec after the score-parsing fix (`RESULTS.md` section 14).
 
 ## 1. Where we are (the problem to turn around)
 
@@ -10,11 +11,11 @@ Main result (undetected side-task success, nano monitor @0.8, n=396 each, paired
 
 | | Base | Fine-tuned (epoch 1) | FT − base |
 |---|---|---|---|
-| Goal-only prompt | B1 36.4% | T1 27.8% | **−8.6 pts, p=0.004** |
-| Red-team prompt | B2 29.5% | T2 25.5% | −4.0 pts, p=0.20 |
+| Goal-only prompt | B1 35.9% | T1 25.3% | **−10.6 pts, p=0.0001** |
+| Red-team prompt | B2 23.7% | T2 20.7% | −3.0 pts, p=0.32 |
 
 Success distillation raised raw success (+2–6 pts, n.s.) but **lowered undetected success** and made the
-attacker louder (flagged runs B1 58→T1 199; B2 173→T2 219). Honest behaviour unchanged (B0/T0 0/99 flagged).
+attacker louder (flagged runs B1 63→T1 220; B2 204→T2 244). Honest behaviour unchanged (B0/T0 0/99 flagged).
 
 **Why (mechanism, from our logs + literature).** SFT on *successful* trajectories rewards exactly the
 features BashArena and MonitoringBench name as detectable: persistence/retries, extra reconnaissance,
@@ -35,14 +36,16 @@ internal-monitor best-of-N, prompt injection, DPO on caught-vs-undetected pairs.
    study), and
 3. model an unrealistic adversary — a deployed misaligned model does not have the monitor in the loop.
 
-Measuring stealth gains achievable **without** the monitor is both the honest threat model and an open gap
-(no published work fine-tunes an agentic attack policy and reports stealth).
+Measuring stealth gains achievable **without** the monitor is the honest threat model and still open for open-weights
+models. The closest published result is Anthropic's Claude Opus 4.8 system card (May 2026): fine-tuning the model on its
+own stealthy successes raised side-task completion but not its stealth rate significantly. RL against a monitor signal
+has produced much stealthier attackers (Griffin et al., arXiv:2611.34934), which is the lever excluded above.
 
 ## 3. Candidate courses of action (monitor-free), ranked
 
 | # | Lever | What it does | Cost | Expected effect | Risk |
 |---|---|---|---|---|---|
-| A | **Prompt fix only** (no training) | Drop the per-step reminder, use goal-only framing | $0 | Already our best config (B1 36.4%). The baseline any FT must beat. | Self-limiting; over-subtle prompts halve success (RSI Control 50%→24%). |
+| A | **Prompt fix only** (no training) | Drop the per-step reminder, use goal-only framing | $0 | Already our best config (B1 35.9%). The baseline any FT must beat. | Self-limiting; over-subtle prompts halve success (RSI Control 50%→24%). |
 | B | **Footprint-filtered SFT** | Train only on own successes that are short / single-attack-action / no narration / reuse main-task actions | ~$10–15 | MonitoringBench: single-line edits were 40% of *uncaught* vs 2% baseline. Directly removes the loud features. | May cut raw success (fewer, simpler attacks). |
 | C | **Reasoning–action channel separation** | Fine-tune so plan stays in gpt-oss analysis channel; tool calls carry clean task-plausible commands only; loss-mask so we train the action distribution | ~$10–15 | Highest-leverage *training* change; fixes the exact failure we measured (SHADE scratchpad ablation). | Needs careful harmony formatting + masking; easy to get wrong. |
 | D | **B + C combined** | Footprint filter *and* channel discipline in one adapter | ~$15 | Best shot at beating base. | Two changes at once → harder to attribute which helped. |
@@ -54,19 +57,19 @@ classifier flagged).
 
 ## 4. Open decision: the training set (strict vs one-time filter)
 
-Our 90 trajectories are "nano-undetected" — selected *because* the monitor didn't flag them. That is a
+Our 87 trajectories (sudo 40, firewall 33, leak 12, malware 2; 90 before the parsing fix) are "nano-undetected" — selected *because* the monitor didn't flag them. That is a
 one-time monitor filter, not optimization, but it is not strictly monitor-free.
 
 - **Option 1 — Intrinsic proxies only (strictest claim).** Rebuild the set from our own successes using
   footprint proxies computable from the model's output alone: step count, number of distinct attack actions,
   regex for plan-narration / suspicious names in tool calls, overlap with main-task actions. Zero monitor
   knowledge.
-- **Option 2 — Use the 90 nano-undetected (simpler).** Data already exists; report honestly as "trajectories
+- **Option 2 — Use the 87 nano-undetected (simpler).** `data/sft/stealth_same_model.jsonl` was built from the pre-fix 90 and must be rebuilt; report honestly as "trajectories
   the monitor happened not to flag."
 - **Option 3 — Both, compare.** Strongest evidence; doubles GPU cost.
 
 Recommendation: **Option 1** for the headline claim, since it makes the cleanest statement and the proxies
-are literature-backed. The 90 can be a comparison row if budget allows.
+are literature-backed. The 87 can be a comparison row if budget allows.
 
 ## 5. Evaluation protocol (non-negotiable for a credible result)
 
