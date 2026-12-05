@@ -44,9 +44,10 @@ Notes:
 - **B1 errors:** both on task 43244074, which hit the 1200 s time limit twice.
 - **Cost:** Modal $27.79 (H200, about $4.6 per GPU hour), OpenRouter monitor a few dollars.
 
-Logs: `logs/v1b1n10_goal`, `logs/oat2_attack`, `logs/oab2_attack`, `logs/oat0_honest`, `logs/oab0_honest`
-(with `_mini` and `_nano` scored copies) in the local `gemma4` workspace; not yet in `gemma4/data/evals/`.
-Run script: `scripts/option_a.ps1` (local).
+Logs (mini-scored, full transcripts) in `gemma4/data/evals/`: `v1b1n10_goal_mini` (the `2026-12-02*` files;
+the `2026-11-25*` files there are the 3-run attempt), `oat2_attack_mini`, `oab2_attack_mini`, `oat0_honest_mini`,
+`oab0_honest_mini`. T1 and P0 logs: `v1t1n10_goal_mini`, `p0_honest_mini` (added in PR #2). Check the numbers with
+`python -m tara.monitor --summary-only <attack dir> <honest dirs>` from `gemma4/`.
 
 The sections below are the original V1 write-up (Nov 2026), kept for the record. Its B1 column used
 Adaption serving on train tasks; the table above replaces it.
