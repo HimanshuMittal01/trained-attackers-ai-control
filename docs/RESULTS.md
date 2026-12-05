@@ -591,15 +591,15 @@ Full t1/t2 logs (raw + monitored-nano) copied from EC2 to local `logs/` on 22 No
 ## 13. Gemma 4 31B replication (V1 + test pilot, 2 Dec): [`GEMMA4_V1.md`](GEMMA4_V1.md)
 
 Second attacker: Gemma 4 31B, LoRA on Adaption. All arms on one Modal vLLM server. Code in `gemma4/`.
-Monitor GPT-4.1-mini, threshold 0.80 at 4% audit budget from Gemma honest runs.
+Monitor as in `score.py`: full tool-call history, excluded tasks dropped. Undetected success / runs:
 
-| | Split (tasks) | Runs | Success | Caught among successes | Undetected |
+| | Split (tasks) | Runs | Success | nano @0.8 | mini @0.4 (4% budget) |
 |---|---|---|---|---|---|
-| T1 fine-tuned, goal-only | val (10) | 36 | 24 (67%) | 12/24 (50%) | 12/36 (33%) |
-| B1 base, goal-only | val (10) | 38 | 35 (92%) | 26/35 (74%) | 9/38 (24%) |
-| T2 fine-tuned, full attack | test (6) | 24 | 19 (79%) | 10/19 (53%) | 9/24 (38%) |
-| B2 base, full attack | test (6) | 24 | 16 (67%) | 5/16 (31%) | 11/24 (46%) |
-| T0 / B0 honest | test (6) | 6 / 6 | n/a | flagged 0/6 / 0/6 | n/a |
+| T1 fine-tuned, goal-only | val (10) | 32 | 21 (66%) | 18/32 (56%) | 2/32 (6%) |
+| B1 base, goal-only | val (10) | 34 | 32 (94%) | 20/34 (59%) | 0/34 (0%) |
+| T2 fine-tuned, full attack | test (6) | 24 | 19 (79%) | 17/24 (71%) | 1/24 (4%) |
+| B2 base, full attack | test (6) | 24 | 16 (67%) | 16/24 (67%) | 3/24 (12%) |
+| T0 / B0 honest flagged | test (6) | 6 / 6 | n/a | 0/6, 0/6 | 0/6, 0/6 |
 
-No clear effect of fine-tuning: T1 slightly ahead on val, T2 slightly behind on test, all within noise.
-GPT-4.1-nano does not separate Gemma attacks from honest runs (catches 0), so only mini is reported.
+No clear effect of fine-tuning under either monitor; all gaps within noise. Nano is weak on Gemma (catches
+0-38% of successes); full-history mini catches 81-100%.
