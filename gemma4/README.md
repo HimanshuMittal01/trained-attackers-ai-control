@@ -31,6 +31,7 @@ scripts/run_p0.sh            P0 pilot (honest + attack on 12 train tasks)
 scripts/b1_after_d1.ps1      B1 on Adaption after D1
 data/gemma4/                 HF chat template + tokenizer config for google/gemma-4-31B-it
 data/splits.json             same split as ../splits.json
+data/evals/                  .eval logs behind docs/GEMMA4_V1.md (V1, B1, P0 honest, D1)
 ```
 
 ## Pipeline

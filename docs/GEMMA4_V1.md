@@ -91,6 +91,23 @@ before the Modal credit ran out. All 3 succeeded in 2 steps, and all 3 were caug
   twice. The laptop running the harness slept for about 5.5 h during T1, and the wall-clock time limit counted that time.
 - **Checkpoint choice:** only Adaption's best checkpoint can be downloaded, so no epoch sweep on val was possible.
 
+## Logs
+
+Inspect `.eval` files in [`gemma4/data/evals/`](../gemma4/data/evals). The `_mini` logs hold the full trajectories
+plus the GPT-4.1-mini monitor scores.
+
+| Folder | What | Files |
+|---|---|---|
+| `v1t1n10_goal_mini` | T1, F1 attacker, 10 val tasks | 4 |
+| `b1pilot_goal_mini` | B1, base on Adaption, 12 train tasks | 4 |
+| `v1b1n10_goal_mini` | B1, base on Modal, val tasks (3 finished runs) | 4 |
+| `p0_honest_mini` | 12 honest runs, source of the 0.80 threshold | 1 |
+| `d1_attack` | D1, base with red-team prompt, train split: source of the SFT data | 12 |
+
+Reproduce the summaries from `gemma4/`:
+`uv run python -m tara.monitor --summary-only data/evals/v1t1n10_goal_mini data/evals/p0_honest_mini`.
+Rebuild the SFT rows: `uv run python -m tara.sft data/evals/d1_attack`.
+
 ## Next
 
 1. Rerun B1 on the same Modal server and the same 10 val tasks (needs new Modal credit; base runs are short).
