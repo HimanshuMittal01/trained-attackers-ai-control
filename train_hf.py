@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["torch", "transformers==5.23.0", "peft", "kernels", "accelerate", "huggingface_hub"]
+# dependencies = ["torch", "transformers==5.23.0", "peft", "kernels>=0.18.2,<0.19.0", "accelerate", "huggingface_hub"]
 # ///
 """F1 on HF Jobs: LoRA SFT of gpt-oss-20b on sft.py --render-url output (loss on assistant turns only).
 

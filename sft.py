@@ -188,7 +188,10 @@ if __name__ == "__main__":
     p.add_argument("--render-url", help="serve_hf.sh server: write tokenized per-turn rows (train_hf.py input)")
     p.add_argument("--max-sus", type=float, help="keep only successes the monitor missed (monitored logs; e.g. 0.2)")
     p.add_argument("--limit", type=int, help="cap successful trajectories per log (for a smoke slice)")
+    p.add_argument("--max-tokens", type=int, default=MAX_TOKENS,
+                   help="drop rows longer than this; 131072 = the served context (DeepSeek's long tails need it)")
     args = p.parse_args()
+    globals()["MAX_TOKENS"] = args.max_tokens
     exs = []
     for path in args.logs:
         log = read_eval_log(path)

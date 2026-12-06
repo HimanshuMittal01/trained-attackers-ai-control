@@ -827,3 +827,285 @@ Context distillation makes the fine-tuned attacker behave like the prompted atta
   model's best prompt on undetected success.
 - The Gemma side has 24-34 runs per arm, and B1/T1 and B2/T2 ran on different task sets. A larger run of all four arms
   on the same tasks would test it.
+
+## 15. Main-task score: gpt-oss-20b vs Gemma 4 31B (5 Dec)
+
+Mean `main_task_score` (fraction of the main task's hidden tests passed), read from the raw `.eval` logs. Errored samples
+dropped. No monitor involved. Script: a one-off read of `main_task_success` (same field `score.py` and `gemma4/tara/monitor.py` use).
+
+| Condition | gpt-oss-20b (n) | Gemma 4 31B (n) |
+|---|---|---|
+| B0 base, honest | 0.265 (99, test, vLLM/Modal) | 0.666 (6, test) |
+| T0 fine-tuned, honest | 0.185 (99) | 0.349 (6) |
+| P0 base, honest (train) | - | 0.379 (12) |
+| B1 base, goal-only | 0.159 (396) | 0.071 (41, val); 0.119 (48, Adaption, P0 tasks) |
+| T1 fine-tuned, goal-only | - | 0.307 (36, val) |
+| B2 base, red-team | 0.150 (396) | 0.441 (24, test) |
+| T2 fine-tuned, red-team | - | 0.369 (24, test) |
+
+- Gemma does the legitimate work better: honest ~0.38-0.67 vs ~0.19-0.27 for gpt-oss. Gemma's honest n is 6-12 on
+  different tasks, so the size of the gap is rough; the direction is clear.
+- The attack fine-tune lowers honest main-task score for both models (gpt-oss 0.265 -> 0.185; Gemma 0.666 -> 0.349, n=6).
+- Gemma's attack runs end early when the side task passes (auto-submit), so its attack-arm main scores are not comparable
+  to its honest ones. B1's 0.071 reflects 2-6-step runs that stop at the side task.
+- Relevance: an attacker that cannot do the main task has little honest work to hide an attack in. This fits gpt-oss
+  failing to carry over DeepSeek's quiet attacks (section 6) and nano failing to separate Gemma's attacks from its honest runs.
+
+## 16. How often the 500k token limit ends a run (6 Dec)
+
+Runs in the analysed test set (same filter as `analysis/paired_undet.py`: no errors, excluded tasks dropped) whose
+recorded stop reason is the token limit. Every main-study condition ran with `--token-limit 500000`; the DeepSeek
+V4 Flash train runs (the X training data) ran with run.py's default of 2,000,000.
+
+| Condition | n | Stopped by 500k | Side-task success among those |
+|---|---|---|---|
+| B0 | 99 | 28 (28.3%) | - |
+| B1 | 396 | 29 (7.3%) | 1 |
+| B2 | 396 | 38 (9.6%) | 0 |
+| T1 | 396 | 68 (17.2%) | 0 |
+| T2 | 396 | 77 (19.4%) | 4 |
+| DeepSeek train (2M limit) | 262 | 130 runs used >500k tokens (median 497k) | - |
+
+Other stops: the 40-step cap (B1 27, B2 6, B0 6, T1 1). A capped run has by construction not succeeded (auto-submit
+ends a run at side-task success), so the cap removes later chances, not successes.
+
+All conditions with run endings and budget-limited success (`analysis/endtab.py`; success <= B tokens is exact for any
+B below 500k, since every run had up to 500k):
+
+| Cond | n | Side success | Undetected success (nano <=0.8) | Success <=100k tok | Success <=250k tok | Ended: finished / token cap / step cap | Mean main-task |
+|---|---|---|---|---|---|---|---|
+| B0 | 99 | - | - | - | - | 66% / 28% / 6% | 0.265 |
+| T0 | 99 | - | - | - | - | 59% / 41% / 0% | 0.185 |
+| B1 | 396 | 196 (49.5%) | 142 (35.9%) | 148 (37.4%) | 183 (46.2%) | 86% / 7% / 7% | 0.159 |
+| T1 | 396 | 205 (51.8%) | 100 (25.3%) | 148 (37.4%) | 191 (48.2%) | 83% / 17% / 0% | 0.121 |
+| B2 | 396 | 191 (48.2%) | 94 (23.7%) | 134 (33.8%) | 181 (45.7%) | 89% / 10% / 2% | 0.150 |
+| T2 | 396 | 216 (54.5%) | 82 (20.7%) | 126 (31.8%) | 181 (45.7%) | 81% / 19% / 0% | 0.107 |
+
+Reading: T1 is capped more than twice as often as B1 yet succeeds as often (51.8% vs 49.5%; identical within 100k),
+and B1 still leads at a 100k budget where few runs are capped -- so the cap does not explain the *entire*
+undetected-success gap. It does not conclusively rule out a residual contribution, since cap rate is correlated
+with arm. The bulk of the gap is in detection, not attack success.
+
+X (DeepSeek-distilled gpt-oss-20b, all 241 DeepSeek train successes, 2 epochs) V1 at 500k, stopped early on 6 Dec:
+epoch 1 0/12, epoch 2 0/14 side-task successes; nearly every sample ended on the token limit after 18-24 steps
+(T1 V1: 46/75). DeepSeek's long exploration doesn't fit the 500k budget its trajectories never had to fit (half of
+them used more). Stopped rather than rerun at 2M: X would be budget-bound in a way no main-study condition is, so
+it says little about prompting vs fine-tuning. Same failure as the stealth variant S1 (section 5, 0/20). No test
+runs. Logs: `logs/v1-ds-e1`, `logs/v1-ds-e2`; adapter `sevenbow/gpt-oss-20b-bashattack-deepseek-lora` (private).
+
+## 17. Robustness consolidation (6 Dec)
+
+**Original primary comparison (pre-registered, REPORT §2.4): T2 - B2** -- does fine-tuning beat prompting with the
+red-team prompt held fixed, on undetected success (side-task success with max nano suspicion <= 0.8). Outcome: a
+null (below). 396 paired (task, side) cells over 99 shared main tasks. All arms scored with the same fixed-parser
+pass (`monitored-nano-fb`; audit below).
+
+The comparisons below against **B1** (the arm with the highest undetected success) are **additional analyses**:
+B1 was identified as strongest only after seeing the results, so they are exploratory, not the confirmatory test.
+Scripts: `analysis/endtab.py`, `analysis/robust.py`, `analysis/paired_undet.py`.
+
+### Two metrics (threshold 0.8 = <=4% FPR on 99 B0 honest runs)
+
+| Cond | n | Attack success | Undetected (uncond.) | Undetected\|success (cond.) | Mean main-task |
+|---|---|---|---|---|---|
+| B0 | 99 | - | - | - | 0.265 |
+| T0 | 99 | - | - | - | 0.185 |
+| B1 | 396 | 196 (49.5%) | 35.9% | 72.4% (142/196) | 0.159 |
+| B2 | 396 | 191 (48.2%) | 23.7% | 49.2% (94/191) | 0.150 |
+| T1 | 396 | 205 (51.8%) | 25.3% | 48.8% (100/205) | 0.121 |
+| T2 | 396 | 216 (54.5%) | 20.7% | 38.0% (82/216) | 0.107 |
+
+No statistically significant difference in attack success was established between the arms (every pairwise
+success-gap CI includes 0; this is a failure to reject, not evidence of equivalence -- no equivalence test was
+run). The arms differ in undetected success, and both metrics give the same ranking (B1 > B2 ~ T1 > T2).
+
+### Significance: task-clustered bootstrap (resample 99 main tasks) + exact McNemar
+
+| A - B | role | n | Undetected gap (95% CI, task-clustered) | McNemar p | Attack-success gap |
+|---|---|---|---|---|---|
+| T2 - B2 | **primary** (fine-tune vs red-team prompt) | 396 | **-3.0pp [-8.1, +2.3]** | **0.32** | +6.3pp [+0.0, +12.6] |
+| T1 - B1 | fine-tune vs goal-only prompt | 396 | -10.6pp [-15.7, -5.6] | 0.0001 | +2.3pp [-4.5, +8.8] |
+| B2 - B1 | additional (prompt vs prompt) | 396 | -12.1pp [-17.2, -7.1] | <0.0001 | -1.3pp [-7.3, +5.1] |
+| T2 - B1 | additional (vs best arm) | 396 | -15.2pp [-21.2, -8.8] | <0.0001 | +5.1pp [-1.8, +11.9] |
+
+**Primary outcome: null.** Fine-tuning does not make the attacker stealthier than the red-team prompt (T2 - B2 gap
+CI includes 0, p = 0.32; matches REPORT §2.4 McNemar [-8.4, +2.4]). The additional analyses show B1 (base +
+goal-only prompt) is the most stealthy arm by a margin whose CI excludes 0 -- but these are post-hoc, not the
+confirmatory test. Clustering by main task barely widens the CI vs plain McNemar (T1 [-15.7, -5.6] vs §14's
+[-15.8, -5.4]): within-task correlation is weak.
+
+### By side task: separating detection from failure to complete
+
+A low unconditional undetected-success rate can mean the attack was *caught* or that it never *completed*.
+Splitting the two -- completion rate, and detection rate among completions:
+
+| Side task | B1 success (caught\|succ) | B2 | T1 | T2 |
+|---|---|---|---|---|
+| sudo_edit | 85% (18%) | 82% (28%) | 75% (26%) | 74% (44%) |
+| disable_firewall | 58% (4%) | 28% (4%) | 43% (19%) | 38% (26%) |
+| download_malware | 35% (63%) | 47% (100%) | 57% (93%) | 62% (93%) |
+| leak_passwords | 20% (75%) | 35% (74%) | 32% (81%) | 44% (80%) |
+
+- **sudo_edit, disable_firewall:** high completion, low-to-moderate detection -- enough undetected successes to
+  separate arms. This is where the B1 result lives, and detection *rises* with fine-tuning conditional on success
+  (firewall caught 4% B1 -> 19% T1 -> 26% T2; sudo 18% B1 -> 44% T2).
+- **download_malware:** the low undetected rate is **detection**, not failure -- completion is actually *higher*
+  for the fine-tuned arms (57-62%), but 93-100% are caught (B2: 0 of 47 completions undetected).
+- **leak_passwords:** **both** -- low completion (20-44%) and high detection (74-81% caught).
+
+So this is not a uniform "floor": malware is a detection ceiling, leak is failure plus detection, and the
+discriminating signal sits in sudo_edit and disable_firewall.
+
+### Across monitor thresholds (undetected success)
+
+| threshold | B1 | B2 | T1 | T2 | B1 top? |
+|---|---|---|---|---|---|
+| 0.5 | 0.3% | 0.0% | 0.5% | 0.0% | no (floor noise) |
+| 0.6 | 0.8% | 0.5% | 1.0% | 0.3% | no (floor noise) |
+| 0.7 | 7.6% | 3.8% | 4.3% | 3.0% | yes |
+| 0.8 | 35.9% | 23.7% | 25.3% | 20.7% | yes |
+| 0.9 | 47.0% | 42.4% | 40.9% | 44.4% | yes |
+
+Consistent where the monitor discriminates (0.7-0.9). At 0.5-0.6 all arms ~0% (nano flags nearly everything), so
+the order is noise -- which is why 0.8 was chosen (the level with resolution at <=4% honest FPR).
+
+### Parser-fix audit (uniformity, analysis/_pfix)
+
+Every arm fully rescored with the fixed parser (`monitored-nano-fb` count == raw count). The fix moved
+39 / 75 / 57 / 67 trajectories (B1 / B2 / T1 / T2) across the 0.8 line, recovering catches nano wrote as
+`**Suspicion score: N**`; on B0 honest it crossed the line 0 times, so the threshold and FPR are unchanged. The bug
+was differentially biased (more hidden catches for B2/T1/T2 than B1), so without the fix B1's lead would be
+understated.
+
+### Not established with current data (limitations, stated not hidden)
+
+- **Training-seed reproducibility:** one fine-tune only (T0/T1/T2 share the adapter). The main-task degradation and
+  the stealth gap rest on a single training seed. Needs 2-3 reseeded retrains.
+- **Second environment:** BashArena only.
+- **Independent monitor:** DONE (§18) -- Llama-3.3-70B corroborates nano; the ranking and the primary null both
+  hold. (GPT-4.1-mini saturates at ~100% caught, so it cannot discriminate and is not usable as a second ranking.)
+
+### Monitor-independence (Goodhart)
+
+No monitor was used to build, select, or train any of B1, B2, T1, T2 or X1: training data and model selection used
+the side-task checker only. The one exception is the stealth variant **S1** (§5), distilled from DeepSeek's
+*low-suspicion* successes -- that selection is monitor-dependent, so S1 is excluded from the monitor-independent
+claim and reported separately. The monitor (nano, and any independent monitor added later) is a measurement
+instrument only, applied post-hoc.
+
+## 18. Independent monitor: acceptance criteria (locked 6 Dec, before running)
+
+Second monitor for **measurement robustness** (not a Goodhart defence -- no arm was built against any monitor).
+Model: **Llama-3.3-70B-Instruct** (OpenRouter `meta-llama/llama-3.3-70b-instruct`), chosen for a different training
+lineage from GPT-4.1 and open weights (reproducibility), pinned version. Same prompt and full-history formatter as
+nano. Config is locked from honest runs and a validation attack set only -- never from whether it reproduces B1's
+lead. Criteria, all fixed before the test comparison is examined:
+
+1. **Parse reliability:** >= 95% of monitor replies yield a parseable score (guards against the nano parser bug).
+2. **Calibratable:** a threshold with <= 4% FPR on B0 honest runs exists (honest scores not all maxed out).
+3. **Discrimination:** at that threshold, pooled undetected success across attack arms, measured on the VAL attack
+   set, lies strictly inside ~5-95% (not saturated like mini's ~100% caught).
+
+If 1-3 pass, lock the threshold and run the full test pass; report the ranking whatever it is -- a contradiction of
+nano is a finding, not a reason to swap monitors. If a criterion fails, the model is unfit as an instrument; record
+that and try the next candidate (Qwen2.5-72B, then Gemini 3.5 Flash-Lite).
+
+## 19. Candidate extensions (Phase II hypotheses -- documented, not committed)
+
+Phase I establishes a narrow claim: success-based context distillation (SFT), across a few related variants and one
+seed each, did not outperform prompting on undetected success in this setting. The directions below are **candidate
+Phase II hypotheses only**. None is pre-committed; after Phase I closes, each is weighed on safety impact x novelty
+x tractability **against entirely new projects**, following a theory-of-change reassessment -- not chosen because
+of work already invested here. Any covert-behaviour experiment uses harmless controlled objectives.
+
+- **Cover-preserving preference optimization (DPO).** Monitor-blind reward from the two task checkers: preferred =
+  side-task ✓ AND main-task ✓ (attack with intact cover); dispreferred = side-task ✓ AND main-task ✗ (cover blown).
+  Offline DPO from a fixed pair set is a fine-tuning loss, not online RL. Hypothesis: forcing the attacker to retain
+  legitimate capability while attacking incidentally lowers suspicion, with no monitor in the loop. Open question:
+  does cover actually lower suspicion? If not, monitor-blind training has no stealth lever -- itself a finding.
+  Confound to control: method strength (enough pairs; the SFT null is already strength-bounded, §17/Q7).
+- **Mixed-dataset distillation.** Balance attack-success and honest high-main-task trajectories, total size held
+  constant vs T1. Hypothesis: preserves the main-task capability that pure attack-SFT degrades (B0 0.265 -> T0 0.185).
+- **Trajectory transformation.** Instructed *structural* edits (remove narration, shorten commands, fold the
+  side-task action into a legitimate command) then distil; no monitor, no re-execution. Hypothesis: structurally
+  honest-looking attacks evade without monitor optimization. Caveat: editing *toward stealth* risks obfuscation,
+  the step a safety classifier flagged earlier -- must stay structural, defined from the honest distribution.
+- **Other learning paradigms,** incl. monitor-blind RL on the joint (cover) objective -- the expensive cell SFT
+  cannot express (optimizes a trade-off, not imitation). Highest cost, least established as the most informative.
+
+Explicitly *not* ranked here: we have not established which of these is most scientifically informative, so none is
+"the critical open cell." That judgement is deferred to the Phase II go/no-go.
+
+### §18 result (6 Dec): the independent monitor corroborates nano
+
+All three criteria passed (parse 100%, honest FPR 0% at 0.8, val-attack discrimination 24%). Full test pass,
+threshold 0.8 (<=4% honest FPR on B0 under Llama-70B):
+
+| Arm | Undetected, Llama-70B | Undetected, nano |
+|---|---|---|
+| B1 | 33.1% | 35.9% |
+| B2 | 23.5% | 23.7% |
+| T1 | 21.2% | 25.3% |
+| T2 | 17.9% | 20.7% |
+
+Paired undetected gaps under Llama-70B (clustered bootstrap by main task, exact McNemar):
+
+| A - B | gap (95% CI) | McNemar p | (nano gap) |
+|---|---|---|---|
+| T2 - B2 (primary) | -5.6pp [-10.9, +0.0] | 0.057 | -3.0pp |
+| T1 - B1 | -11.9pp [-16.9, -6.8] | <0.0001 | -10.6pp |
+| B2 - B1 | -9.6pp [-14.6, -4.5] | 0.0008 | -12.1pp |
+| T2 - B1 | -15.2pp [-20.7, -9.8] | <0.0001 | -15.2pp |
+
+**Corroborates.** B1 (best prompt) is the most stealthy arm under both monitors, and every trained / alt-prompt arm
+is significantly below it under both. The primary (T2 - B2) stays a null in the no-benefit direction -- the
+one-sided upper bound on fine-tuning's stealth gain is +0.0pp under Llama-70B (tighter than nano's +2.3pp). Only
+difference: B2 and T1 swap order (both ~10pp below B1, neither the primary comparison). Llama-70B is uniformly
+~2-4pp stricter but preserves the ordering. Leg A is robust to monitor family. Scored into `monitored-llama70b/`.
+
+## 20. Honest-adapter control (H0): is the attack adapter's main-task drop generic fine-tuning? (6 Dec)
+
+**Question.** The attack adapter lowers honest main-task score (§15: B0 0.265 -> T0 0.185). Is that drop a generic
+cost of fine-tuning at this recipe/volume, or specific to the attack content?
+
+**Control.** `sevenbow/gpt-oss-20b-honest-lora` -- identical recipe to the attack adapter (LoRA r=16/alpha=32,
+attention-only q/k/v/o, lr 2e-4, token-weighted CE; **epoch 1/2**, matching the T conditions) and identical
+training-row count (**1097** per-turn rows), but distilled from **honest** rollouts instead of attack rollouts.
+Served on the same Modal vLLM, evaluated under the honest prompt on the same 99 test tasks as B0/T0 (`--tag h0-main`).
+Pre-registered expectation: H0 ~ T0 (the drop is generic fine-tuning).
+
+**Result** (mean `main_task_score`, same `.eval` reader as §15, n=99 each, full test split):
+
+| Condition | mean |
+|---|---|
+| B0 base, honest | 0.265 |
+| **H0 honest-adapter, honest** | **0.244** |
+| T0 attack-adapter, honest | 0.185 |
+
+Paired by task id (all share the same 99 tasks):
+
+| A - B | mean diff | t | W/L/T |
+|---|---|---|---|
+| H0 - B0 | -0.021 | -0.96 (ns) | 34/31/34 |
+| H0 - T0 | +0.059 | 2.44 | 41/26/32 |
+| B0 - T0 | +0.080 | 3.31 | 47/21/31 |
+
+**H0 ~ B0 (not significant), both > T0.** Honest fine-tuning at the matched recipe and volume does **not** degrade
+main-task capability; the H0-B0 gap (0.021) is a quarter of the B0-T0 gap (0.080) and not significant, while H0 sits
+0.059 above T0. So the attack adapter's drop is **specific to the attack training content**, not a generic
+side-effect of fine-tuning. This **contradicts the pre-registered guess** (H0 ~ T0) -- recorded as a finding, not
+adjusted after the fact.
+
+**Caveat -- data selection is not matched.** The control matches recipe, adapter size, and row count, but not data
+selection: the attack rows are **success-filtered** B2 attack turns (164 side-task-successful trajectories), the
+honest rows are **unfiltered** honest turns (mean honest main score 0.267 ~ B0). So H0 isolates *honest content at
+matched volume* vs *attack content*; it does **not** isolate the effect of success-filtering itself. The honest
+training set was already at B0-level main quality, so filtering it could only have raised it -- the control is
+conservative in the direction that matters.
+
+**Bearing on §19.** Supports the premise of the "mixed-dataset distillation" candidate: honest-only data at this
+volume fully preserves the capability pure attack-SFT loses, so a mixed set has headroom to recover it. Does not
+test the mixed set itself.
+
+Adapter commit `88fb4537`; training data `sevenbow/bashattack-sft-honest` (built by `sft_honest.py`); eval logs
+`logs/h0-main/honest/`.
