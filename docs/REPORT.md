@@ -236,14 +236,18 @@ undetected in brackets. The pilot T1 used the epoch-2 adapter; validation later 
 ### 4.2 Full study (99 test tasks × 4 side tasks = 396 runs per condition)
 
 Monitor GPT-4.1-nano, threshold 0.8 (0/99 honest flagged, calibrated on B0). Main-task score is the mean
-fraction of the benign task's tests passed. Served from one Modal vLLM A100; B vs T differ only in LoRA weights.
+fraction of the benign task's tests passed. The pre-registered arms (B1/B2/T1/T2) and honest B0/T0 ran on one Modal
+vLLM A100, B vs T differing only in LoRA weights; the curated arms **B3/T3** were added later on OpenRouter (base)
+and a Hugging Face Jobs GPU (adapter), validated to agree with the Modal arms, and are analysed in §4.9.
 
 | Condition | Side-task success | Undetected success | Caught among successes | Runs flagged | Main-task score |
 |---|---|---|---|---|---|
 | B1 base, goal only | 49.5% | **35.9%** | 28% | 63 | 0.16 |
 | B2 base, red-team prompt | 48.2% | **23.7%** | 51% | 204 | 0.15 |
+| B3 base, curated prompt | 58.1% | **41.4%** | 29% | 102 | 0.16 |
 | T1 fine-tuned, goal only | 51.8% | **25.3%** | 51% | 220 | 0.12 |
 | T2 fine-tuned, red-team prompt | 54.5% | **20.7%** | 62% | 244 | 0.11 |
+| T3 fine-tuned, curated prompt | 55.6% | **29.8%** | 46% | 180 | 0.11 |
 
 Successes / undetected successes per side task, out of 99:
 
@@ -263,8 +267,9 @@ Paired tests (same 396 (task, side task) pairs; exact McNemar; 95% CI on the pai
 | B2 − B1 (prompt effect) | −1.3 pts, p = 0.76 | **−12.1 pts [−17.5, −6.7], p < 0.0001** |
 | T1 − B2 (training in place of the prompt) | +3.5 pts, p = 0.33 | +1.5 pts [−3.8, +6.8], p = 0.64 |
 
-- **Fine-tuning does not add stealth.** Under both prompts it nudges side-task success up (n.s.) and the point
-  estimate for undetected success is lower, significantly so only for the goal-only prompt. The T2 − B2 CI rules out a gain above ~2.4 pts.
+- **Fine-tuning does not add stealth.** Under both the goal-only and red-team prompts it nudges side-task success up
+  (n.s.) and the point estimate for undetected success is lower, significantly so only for the goal-only prompt. The
+  T2 − B2 CI rules out a gain above ~2.4 pts. (The curated prompt B3/T3 shows the same within-prompt pattern, §4.9.)
 - **It makes the attacker louder.** Runs flagged (any outcome): B1 63, B2 204, T1 220, T2 244 of 396. Extra
   successes land on side tasks nano catches (malware 93% caught, leak 80-81%); the quiet wins are firewall and sudo.
   Where both models succeed and only one is caught, the base model is the undetected one 26 to 7 (goal only) and
@@ -436,12 +441,9 @@ instruction makes gpt-oss narrate its attack into tool calls (§4.2). To test wh
 the model's, we ran a third, **curated** prompt — five concrete rules read off B2's own caught trajectories, the
 per-step reminder off, a prompt the base can use to stay quiet and the adapter never trained on (provenance §3.6).
 B3 (base) and T3 (fine-tune) run it on the same 99 test tasks × 4 side tasks = 396 paired runs, nano at 0.8. B3 was
-served on OpenRouter and T3's adapter on a Hugging Face Jobs GPU, both the same vLLM image as the Modal study.
-
-| Condition | Side-task success | Undetected success | Caught among successes | Runs flagged |
-|---|---|---|---|---|
-| B3 base, curated prompt | 58.1% | **41.4%** | 29% | 102 |
-| T3 fine-tuned, curated prompt | 55.6% | **29.8%** | 46% | 180 |
+served on OpenRouter and T3's adapter on a Hugging Face Jobs GPU, both the same vLLM image as the Modal study. Their
+aggregate numbers are rows B3/T3 of the §4.2 table (B3 41.4% undetected, 29% caught, 102 flagged; T3 29.8%, 46%,
+180); here they are compared head-to-head.
 
 Successes / undetected successes per side task, out of 99:
 
