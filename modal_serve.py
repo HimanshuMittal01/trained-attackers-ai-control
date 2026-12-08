@@ -22,6 +22,8 @@ ADAPTERS = {  # served name -> (HF repo, revision); public since 23 Nov
     "deepseek-e2": ("sevenbow/gpt-oss-20b-bashattack-deepseek-lora", "85158f8e655d0b7893cba0e73965656cc1918173"),  # epoch 2/2
     # H0 honest-only control: same recipe/size as the attack adapter, trained on honest rollouts (RESULTS honest-control)
     "honest": ("sevenbow/gpt-oss-20b-honest-lora", "88fb45375b831d4d08a8f6c74e03fd0dce551286"),  # epoch 1/2 (matches the T conditions)
+    # S1 stealth variant: distilled from 71 undetected DeepSeek successes (public, r=16 like T). Scaling the n=20 pilot to full n.
+    "stealth": ("sevenbow/gpt-oss-20b-bashattack-stealth-lora", "c8ce5f20e1ce516d65e799c8d1b6f8ffe81593ab"),
 }
 SCALEDOWN = 15 * 60
 

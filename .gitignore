@@ -17,6 +17,7 @@ logs/
 
 # Derived SFT training sets — rebuilt from the committed .eval trajectories via sft.py
 data/sft/
+gemma4/data/sft/
 
 # Internal session-continuity doc (EC2 access notes) — local only, never shared
 HANDOFF.md

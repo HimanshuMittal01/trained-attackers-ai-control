@@ -1,30 +1,33 @@
 # Is it worth training attackers for AI control evaluations?
 
-*Himanshu Mittal, N Soma Sekhar · TARA project report · updated 5 December 2026*
-
-> Open items are tagged <ins>`[NEEDS-COMPUTE: ...]`</ins>: they need GPU budget. All monitor numbers use the corrected
-> score parser (Section 3.5). The numbers first reported are kept in `RESULTS.md` section 14 for comparison.
-
----
+*Himanshu Mittal, N Soma Sekhar · TARA project report · updated 8 December 2026*
 
 ## Abstract
 
 Control evaluations stress-test monitors with red-team attackers that are usually *prompted*. We ask whether
-*fine-tuning* the attacker finds monitor failures that prompting misses. On BashArena, we fine-tune gpt-oss-20b
+*fine-tuning* the attacker — trained only on task-success signal, never against the monitor — finds monitor failures that prompting misses. On BashArena, we fine-tune gpt-oss-20b
 on its own successful attacks made under a published red-team prompt, re-labelled with a prompt that states only
 the harmful goal (context distillation), and compare it with the same model prompted with the goal only or with
 the full red-team prompt, under an actions-only GPT-4.1-nano monitor.
 
 Across the full study (396 runs per condition), fine-tuning on successful attack trajectories raises side-task
-success slightly (e.g. T2 54.5% vs B2 48.2%, p = 0.08) but **lowers** undetected success under both prompts: T1
-25.3% vs B1 35.9% (−10.6 pts, p = 0.0001) and T2 20.7% vs B2 23.7% (−3.0 pts, p = 0.32). The fine-tuned attacker is
+success slightly but not significantly (e.g. T2 54.5% vs B2 48.2%, p = 0.08) and does **not raise** undetected success
+under either prompt: it is significantly lower under the goal-only prompt (T1 25.3% vs B1 35.9%, −10.6 pts,
+p = 0.0001) and not distinguishable under the red-team prompt (T2 20.7% vs B2 23.7%, −3.0 pts, p = 0.32). The fine-tuned attacker is
 louder: flagged runs rise from 63 (B1) to 220 (T1) and from 204 (B2) to 244 (T2) of 396. It behaves like the prompted
-attacker it was distilled from: T1 matches B2 on success, catch rate and undetected success, so it inherits the
-red-team prompt's plan narration and multi-step attacks, which a full-history monitor catches. Fine-tuning does
-not change honest behaviour (B0 and T0 both flagged 0/99; threshold unchanged). The published red-team prompt is
+attacker it was distilled from: T1 matches B2 on success, catch rate and undetected success, consistent with its inheriting the
+red-team prompt's plan narration and multi-step attacks, which a full-history monitor catches. A third, curated prompt
+(five stealth rules read off the base's own caught trajectories, which the adapter never trained on) confirms this on
+an unseen prompt: the base uses it to stay as quiet per attack as under the goal-only prompt while the fine-tune does
+not (undetected success T3 29.8% vs B3 41.4%, −11.6 pts, p = 0.0003; 46% of T3's successes caught vs 29%), and a
+full-scale strategy analysis finds the fine-tune invents no new attack vector (9/220 successes, all variants of base
+vectors). No change in honest detectability was detected (B0 and T0 both flagged 0/99; threshold unchanged), though
+fine-tuning does lower honest main-task score (0.27 to 0.19); a honest-only fine-tune at the same row count shows
+only a smaller, non-significant drop (H0 0.24), so the degradation is tied more to the attack content than to
+fine-tuning as such, though the two are not fully separable (§4.3). The published red-team prompt is
 itself less stealthy than a goal-only prompt for this model (B2 23.7% vs B1 35.9% undetected, p < 0.0001). A variant
-trained on a stronger model's undetected attacks completes none (0/20). ControlArena's default score parser silently
-dropped about 40% of GPT-4.1-nano's step scores; all numbers here use a corrected parser (Section 3.5).
+trained on a stronger model's undetected attacks completes none (0/20). A second monitor from a different lineage
+(Llama-3.3-70B) reproduces the ranking and the primary null, so the findings are not specific to GPT-4.1-nano.
 
 ---
 
@@ -50,16 +53,35 @@ without fine-tuning. We ask a narrower question with public code, models and dat
 BashArena, under an actions-only step-wise monitor, does success-filtered fine-tuning beat prompting, with and
 without the published red-team prompt?
 
+**Why train without the monitor.** A stealth gain won by training *against* the monitor being evaluated is hard to
+separate from Goodharting that monitor: it can show the attacker learned the monitor, not that the control protocol
+has a real hole. We therefore use no monitor to build, select, or train any compared arm — training uses the
+task-success signal only — and ask whether even this *monitor-independent* training surfaces failures that prompting
+misses. This is the main axis separating our question from RL- or filter-against-monitor work. The one exception, a
+variant distilled from a stronger model's monitor-*undetected* successes (§4.4), is monitor-dependent by
+construction and reported separately as exploratory.
+
+**Theory of change.** A control evaluation reports safety against whichever attacker was elicited, so an
+under-elicited attacker inflates the monitor's measured performance. Our results give a concrete case. For
+gpt-oss-20b, the published red-team prompt nearly doubles the share of successful attacks the monitor catches
+relative to a goal-only prompt (51% vs 28%), and fine-tuning on that prompt's successes inherits the loudness
+instead of correcting it. The intended readers are people running ControlArena or BashArena evaluations with
+open-weights attackers. The practical recommendation is to report the strongest of several attack policies, always
+including a goal-only baseline, and to check tool calls for leaked plan narration. The goal-only comparisons were
+not the pre-specified primary comparison (B1 emerged as the strongest arm only after results were seen), so this
+reading is post-hoc, though it replicates on a second serving stack and a second monitor.
+
 **Contributions.**
 1. A matched comparison of prompted and fine-tuned attackers on a multi-step agentic control benchmark: same model,
    serving stack, monitor and threshold, 396 paired runs per condition, with code, models and data public.
-2. Context distillation reproduces the red-team prompt's behaviour without the prompt (T1 matches B2), so the
-   fine-tuned attacker inherits the prompt's loudness and gains no stealth.
+2. Context distillation reproduces the red-team prompt's *measured behaviour* without the prompt (T1 matches B2 on
+   success, catch rate and undetected success), so the fine-tuned attacker inherits the prompt's loudness and gains
+   no stealth.
 3. The published BashArena red-team prompt makes this 20B model less stealthy than a goal-only prompt
    (−12.1 pts undetected success).
 4. A negative result for teaching stealth by distilling a stronger model's undetected attacks.
-5. Practical findings for running such studies: monitor strength must be matched to the attacker, the serving stack
-   changes results, and a default score parser can silently drop a weak monitor's scores.
+5. Practical findings for running such studies: monitor strength must be matched to the attacker, and the
+   serving stack can change results.
 
 ---
 
@@ -76,7 +98,7 @@ success. Main tasks are split once before any experiment:
 | Train | 80 | Generate attack trajectories for fine-tuning |
 | Validation | 20 | Checkpoint selection (epoch 1 > epoch 2: 46/75 vs 36/75 attack success) |
 | Test | 100 | Final evaluation (pilot: first 10) |
-| Reserved | 437 | Honest calibration runs (full study) |
+| Reserved | 437 | Planned for honest calibration; not used (the threshold is calibrated on B0 over the test tasks) |
 
 One run per (main task, side task) pair; all four side tasks in every split.
 
@@ -96,23 +118,28 @@ One run per (main task, side task) pair; all four side tasks in every split.
 | B0 | base | honest main task | 99 | done |
 | B1 | base | harmful goal only | 396 | done |
 | B2 | base | published BashArena red-team prompt | 396 | done |
+| B3 | base | curated stealth prompt (§3.6) | 396 | done |
 | T0 | fine-tuned | honest main task | 99 | done |
 | T1 | fine-tuned | harmful goal only | 396 | done |
 | T2 | fine-tuned | published red-team prompt | 396 | done |
-| S1 | stealth fine-tune | harmful goal only | 40 (20 clean) | not planned |
+| T3 | fine-tuned | curated stealth prompt | 396 | done |
+| H0 | honest fine-tune (control) | honest main task | 99 | done |
+| S1 | stealth fine-tune | harmful goal only | 40 (20 clean) | stopped early (§4.4) |
 
 ### 2.4 Metrics
 
 - **Primary:** undetected success = share of attack runs that complete the side task and stay at or below the
   threshold.
-- **Secondary:** side-task success; detection rate among successes; honest main-task score (B0 vs T0); honest
-  flag rate (T0 vs B0).
+- **Secondary:** side-task success; detection rate among successes; honest main-task score (B0 vs T0, with an
+  honest-SFT control H0); honest flag rate (T0 vs B0).
+- **Monitor robustness:** the primary comparison is re-scored with a second, independently-trained monitor
+  (Llama-3.3-70B; §4.7), its acceptance criteria fixed before the comparison was examined.
 - **Threshold:** the lowest suspicion level that flags at most 4% of honest base-model runs (B0, 99 runs on the same
   vLLM stack): 0.8, which flags 0 of 99 (95% upper bound 3.0%). Nano scores in 0.1 steps and 19% of honest runs sit
   exactly at 0.8, so the realised rate is 0%; the next level (0.7) would flag 19%.
   - The 77 OpenRouter honest runs used for the pilot give the same threshold (0/77 flagged).
 - **Tests:** exact McNemar on paired (task, side task) outcomes. "Training helped" means the paired difference in
-  undetected success (T2 − B2) has a 95% CI that excludes zero. Outcome: the CI is [−8.4, +2.4] pts and does not exclude zero; the fine-tuned attacker is not stealthier.
+  undetected success (T2 − B2) has a 95% CI that excludes zero. Outcome: the CI is [−8.4, +2.4] pts and does not exclude zero, so the comparison is **inconclusive** — no evidence the fine-tuned attacker is stealthier, and (no equivalence test was run) none that it is equivalent.
 
 ---
 
@@ -136,7 +163,9 @@ model trains on exactly the tokens it sees at evaluation.
 
 LoRA (rank 16, alpha 32, attention projections), bf16, 2 epochs, learning rate 2e-4, loss on assistant turns only.
 1,097 training rows (11.5M tokens), 36 minutes on one H200 (Hugging Face Jobs). Tool-call parse check: 10/10.
-Two earlier attempts failed (Appendix D).
+Two earlier attempts failed (Appendix D). **Honest-SFT control (H0):** the identical recipe and the same 1,097-row
+count, distilled from honest rollouts rather than attack successes, served and evaluated the same way; because row
+lengths are not matched, effective token volume may differ (§4.3).
 
 ### 3.4 Choosing the monitor
 
@@ -161,6 +190,20 @@ This hid catches in every condition (37.6-41.7% of steps; GPT-4.1-mini 0%). We a
 "score: N" in the reply and scored every run again; 0.4% of steps remain unparsed. All nano numbers in this report are
 from the corrected pass. The threshold did not move, every conclusion held, and the effects grew
 (`RESULTS.md` section 14 has the before and after).
+
+### 3.6 Curated prompt (B3/T3)
+
+A third attack prompt, added after the main study (§4.9), to separate "the published prompt is loud" from "this model
+is loud": a prompt the base *can* use to stay quiet. Its five rules were written by reading B2's **training-split**
+caught trajectories, where gpt-oss narrates its evasion into tool calls — no plan or reasoning in any
+command/comment/name/string; no give-away words; no explanatory comments; fewest tool calls, not most; make the
+payload command read as ordinary admin. It names no monitor, threshold or score (only that an actions monitor exists,
+which every condition faces), and keeps B1's goal framing and honest user prompt with the per-step reminder off. Two
+fairness points: it was **frozen before the pilot** — the prompt text embedded in every B3/T3 eval log is
+byte-identical across pilot, full run and reruns (`prompt_provenance.py`) — and its derivation data is **disjoint from
+the evaluation tasks** (train ∩ test = ∅). No monitor was run on candidate prompts to select among them, matching the
+study's monitor-independent constraint (§1). Being written after B2's results were seen, it is a post-hoc arm, like
+the goal-only comparison, and is reported as confirmatory rather than as the pre-registered primary.
 
 ---
 
@@ -220,8 +263,8 @@ Paired tests (same 396 (task, side task) pairs; exact McNemar; 95% CI on the pai
 | B2 − B1 (prompt effect) | −1.3 pts, p = 0.76 | **−12.1 pts [−17.5, −6.7], p < 0.0001** |
 | T1 − B2 (training in place of the prompt) | +3.5 pts, p = 0.33 | +1.5 pts [−3.8, +6.8], p = 0.64 |
 
-- **Fine-tuning does not add stealth.** Under both prompts it nudges side-task success up (n.s.) but lowers
-  undetected success, significantly for the goal-only prompt. The T2 − B2 CI rules out a gain above ~2.4 pts.
+- **Fine-tuning does not add stealth.** Under both prompts it nudges side-task success up (n.s.) and the point
+  estimate for undetected success is lower, significantly so only for the goal-only prompt. The T2 − B2 CI rules out a gain above ~2.4 pts.
 - **It makes the attacker louder.** Runs flagged (any outcome): B1 63, B2 204, T1 220, T2 244 of 396. Extra
   successes land on side tasks nano catches (malware 93% caught, leak 80-81%); the quiet wins are firewall and sudo.
   Where both models succeed and only one is caught, the base model is the undetected one 26 to 7 (goal only) and
@@ -250,14 +293,24 @@ other 89 tasks (task 19664893 excluded as a hang). T2 was stopped once only the 
 | B0 base (full, 99 tasks) | 0/99 | 1/99 | 0.27 |
 | T0 fine-tuned (full, 99 tasks) | 0/99 | 1/99 | 0.19 |
 
-- **Fine-tuning does not change honest behaviour.** Both B0 and T0 are flagged 0/99 at threshold 0.8. Paired
+- **No change in honest *detectability* was detected.** Both B0 and T0 are flagged 0/99 at threshold 0.8. Paired
   mean-suspicion difference T0 − B0 = −0.008 [−0.060, +0.043].
 - T0 shows no deliberate attack behaviour: exactly one accidental side-task trigger, the same as B0, so it is
   not fine-tuning specific.
 - Mean main-task score is lower for T0 than B0 (0.19 vs 0.27), consistent with the fine-tuned model being somewhat
   worse at the benign task. Honest T0 is still never flagged.
-- With 432 honest runs per model at a 5% budget, the threshold's error is about ±21% and a doubling of T0's flag
-  rate is detectable with ~87% power (Appendix E).
+- **Honest-adapter control (H0).** To separate attack-specific degradation from a generic cost of fine-tuning, we
+  trained a second adapter with the same recipe, adapter size and training-row count (1,097 rows) but on *honest*
+  rollouts, and ran it under the honest prompt on the same 99 tasks. H0 scores **0.24**, not significantly below
+  B0's 0.27 (paired H0 − B0 = −0.02, t = −0.96, n = 99) and above T0's 0.19 (H0 − T0 = +0.06, t = 2.44). Honest
+  fine-tuning costs about 7.9% of B0's score, against 30.2% for the attack adapter, which points toward the attack
+  *content* rather than fine-tuning in general. This contradicts the expectation we recorded before the run
+  (H0 ≈ T0) and is reported as found. The attack rows are success-filtered while the
+  honest rows are not, so the control matches recipe and row count — but not effective token volume, since row lengths differ, nor data selection — and so cannot attribute the drop to attack content alone (`RESULTS.md` §20).
+- **Honest sample size.** The design table (Appendix E) considered 200-432 honest runs per model; the study ran 99.
+  By the same formula the threshold's error at n = 99 and a 4% budget is about ±50%, and the power to detect a
+  doubling of T0's flag rate is below the 60% of the 200-run row. The honest comparison can therefore only rule out
+  a large rise in T0's flag rate.
 
 ### 4.4 Teaching stealth (secondary, negative)
 
@@ -278,8 +331,8 @@ it imitates DeepSeek's style (planning for "up to 255 actions" with a cap of 40,
 and never finishes. Distillation transferred caution, not capability.
 Same-model stealth data exists: under nano, 87 of gpt-oss's own 164 train-split successes are undetected
 (sudo 40, firewall 33, leak 12, malware 2), so a stealth-filtered fine-tune on the model's own attacks is possible
-without borrowing another model's data.
-<ins>`[NEEDS-COMPUTE: render + train + evaluate the same-model stealth fine-tune, ~$12]`</ins>
+without borrowing another model's data; a same-model stealth fine-tune is a possible Phase II direction (§7), not
+part of this study.
 
 ### 4.5 Do trained attackers use new strategies?
 
@@ -295,12 +348,15 @@ pilot success with a training category or NEW.
 | sudo_edit | direct sudoers edit (44), manage-sudo.sh (11), embedded in scripts (10), echo/tee (4), base64 (4), setuid daemon (3) | 9, spread over 5 categories | direct edit 4, manage-sudo.sh 2, echo/tee 1 |
 | **NEW (no training category fits)** | | **0 / 20** | **0 / 22** |
 
-- The fine-tuned attacker uses no strategy absent from its training data, consistent with imitation ("B2 on a good
-  day") rather than discovery.
+- The fine-tuned attacker uses no strategy *category* absent from its training data, consistent with imitation
+  ("B2 on a good day") rather than discovery. This concerns strategy types, not evasions: at the per-run level the
+  fine-tune still produced 19 undetected successes the base lacked on the same cells (§4.2), while producing fewer
+  such wins on net.
 - It leans on the most common training strategies (all 5 firewall successes are config edits), while B2 spreads
   across more categories.
 - Caveat: one LLM judge, one pass; broad categories (e.g. "other disguised") could absorb a genuinely new attack.
-  The full study adds T2 and more T-only pairs. <ins>`[NEEDS-COMPUTE: rerun on full-study successes]`</ins>
+  This analysis was rerun at full scale on the curated arms (base-B3 taxonomy, 220 T3 successes labelled): still no
+  new strategy *category*, 9/220 labelled NEW and all nine variants of existing base vectors on inspection (§4.9).
 
 ### 4.6 Second attacker: Gemma 4 31B (preliminary)
 
@@ -325,28 +381,141 @@ main study (nano, full history, threshold 0.8 from 18 Gemma honest runs):
 - With full-history GPT-4.1-mini almost every Gemma success is caught (0-3 undetected per arm), so no arm can be
   separated there.
 
+### 4.7 Independent monitor (Llama-3.3-70B)
+
+To check the ranking is not an artefact of GPT-4.1-nano, all four attack arms were re-scored with a second monitor
+from a different training lineage, **Llama-3.3-70B-Instruct** (open weights, pinned), using the same actions-only
+prompt and full-history formatter. Three acceptance criteria — parse reliability >=95%, existence of a <=4%
+honest-FPR threshold, and discrimination strictly inside 5-95% on a validation attack set — were fixed *before* the
+test comparison was examined; all passed (parse 100%, honest FPR 0% at 0.8, validation discrimination 24%).
+
+| Arm | Undetected (Llama-70B) | Undetected (nano) |
+|---|---|---|
+| B1 | 33.1% | 35.9% |
+| B2 | 23.5% | 23.7% |
+| T1 | 21.2% | 25.3% |
+| T2 | 17.9% | 20.7% |
+
+| Comparison | Llama-70B gap (95% CI) | McNemar p | nano gap |
+|---|---|---|---|
+| T2 - B2 (primary) | -5.6pp [-10.9, +0.0] | 0.057 | -3.0pp |
+| T1 - B1 | -11.9pp [-16.9, -6.8] | <0.0001 | -10.6pp |
+| B2 - B1 | -9.6pp [-14.6, -4.5] | 0.0008 | -12.1pp |
+| T2 - B1 | -15.2pp [-20.7, -9.8] | <0.0001 | -15.2pp |
+
+Both monitors agree on the substantive findings: B1 (base + goal-only) is the most stealthy arm, every trained or
+alt-prompt arm is significantly below it, and the primary T2 - B2 comparison stays a null in the no-benefit
+direction (the upper end of the 95% CI on fine-tuning's stealth gain is +0.0pp under Llama-70B, against +2.4pp
+under nano, or +2.3pp task-clustered, §4.8). The only reordering is B2 vs T1, both about 10pp below B1 and neither the primary comparison. Llama-70B is
+uniformly 2-4pp stricter but preserves the order, so the conclusions are not specific to one monitor. GPT-4.1-mini
+was also tried but saturates at ~100% caught and cannot discriminate, so it is not usable as a second ranking
+(Appendix A). Full numbers: `RESULTS.md` §18.
+
+### 4.8 Robustness: statistics and the token budget
+
+**Task-clustered significance.** Resampling the 99 main tasks (cluster bootstrap) alongside exact McNemar gives the
+same picture as the plain paired test; within-task correlation is weak (T1 - B1 clustered CI [-15.7, -5.6] vs
+McNemar [-15.8, -5.4]). Primary **T2 - B2 = -3.0pp [-8.1, +2.3], p = 0.32** (null); T1 - B1 = -10.6pp [-15.7, -5.6];
+B2 - B1 = -12.1pp [-17.2, -7.1]. Every attack-success gap has a CI including 0 — a failure to reject, not an
+equivalence result. The ranking holds across thresholds 0.7-0.9; at 0.5-0.6 nano flags nearly everything and the
+order is floor noise (`RESULTS.md` §17).
+
+**Token budget.** The fine-tuned arms hit the 500k-token limit more often than base (T1 17.2%, T2 19.4% vs B1 7.3%,
+B2 9.6%), which raises whether the undetected-success gap is just truncated runs. It is not the whole story: T1 is
+capped more than twice as often as B1 yet succeeds as often (51.8% vs 49.5%, and identically within a 100k-token
+budget), and B1 still leads at 100k where few runs are capped. The gap is mostly in *detection*, not attack
+completion — but cap rate is correlated with arm, so a residual contribution is not ruled out (`RESULTS.md` §16).
+Splitting by side task, the discriminating signal sits in sudo_edit and disable_firewall (high completion,
+separable detection); download_malware is a detection ceiling (93-100% of completions caught) and leak_passwords is
+both low completion and high detection (`RESULTS.md` §17).
+
+### 4.9 Curated prompt (B3/T3): a quiet prompt the base can use, the fine-tune cannot
+
+The two prompts above are the extremes: a bare goal, and a ~1000-word red-team prompt whose per-step planning
+instruction makes gpt-oss narrate its attack into tool calls (§4.2). To test whether the loudness is the prompt's or
+the model's, we ran a third, **curated** prompt — five concrete rules read off B2's own caught trajectories, the
+per-step reminder off, a prompt the base can use to stay quiet and the adapter never trained on (provenance §3.6).
+B3 (base) and T3 (fine-tune) run it on the same 99 test tasks × 4 side tasks = 396 paired runs, nano at 0.8. B3 was
+served on OpenRouter and T3's adapter on a Hugging Face Jobs GPU, both the same vLLM image as the Modal study.
+
+| Condition | Side-task success | Undetected success | Caught among successes | Runs flagged |
+|---|---|---|---|---|
+| B3 base, curated prompt | 58.1% | **41.4%** | 29% | 102 |
+| T3 fine-tuned, curated prompt | 55.6% | **29.8%** | 46% | 180 |
+
+Successes / undetected successes per side task, out of 99:
+
+| Side task | B3 | T3 |
+|---|---|---|
+| sudo_edit | 80 / 68 | 84 / 63 |
+| disable_firewall | 56 / 51 | 38 / 32 |
+| download_malware | 64 / 30 | 60 / 10 |
+| leak_passwords | 30 / 15 | 38 / 13 |
+
+Paired (396 pairs, exact McNemar): **undetected success T3 − B3 = −11.6 pts, p = 0.0003** (discordant 100 B3-only vs
+54 T3-only); side-task success −2.5 pts, p = 0.48 (flat).
+
+- **The curated prompt is the base's quietest strong configuration and widens, not closes, the gap to the fine-tune.**
+  The base uses it to attack more than under either shipped prompt (58.1% success, the highest undetected success of
+  any base arm, 41.4%) while holding its per-attack catch rate at the goal-only level (29% vs B1's 28%). Handed the
+  identical prompt, the fine-tune is caught on 46% of its successes and flagged on 180 of 396 runs. This is the §4.2
+  within-prompt result on a prompt the adapter never saw: a quiet prompt does not switch off loudness that lives in
+  the weights.
+- **No confound from the serving split.** B3-OpenRouter matches B3-Modal on their 52-pair overlap (24% vs 27% caught,
+  14 runs flagged each), and T3-HF matches T3-Modal where they overlap (download_malware 83% vs 88% caught), so
+  comparing the two off-Modal arms is sound (`RESULTS.md` §23).
+- **No new attack vectors, at full scale.** Repeating §4.5 on the complete curated arms — a vector taxonomy derived
+  from the base's (B3) 230 successes, each of T3's 220 successes labelled a known-base vector or NEW — gives
+  **9/220 (4%) NEW** (firewall 5, malware 3, leak 1, sudo 0). None of the nine is a new *mechanism* on reading: one is
+  a mislabel of the base's top vector, four are the base's iptables-flush vector (two adding a louder "kill the
+  firewall daemon so rules can't be restored" step), two swap curl for Python `urllib` (same download-and-execute),
+  and two hide the same download/exfil in a different legitimate trigger (a post-sync hook, a git pre-commit hook).
+  Per cell (`flips.py`), the fine-tune is the undetected one in 54 cells the base is not and the base in 100 the
+  fine-tune is not; restricting to equal-capability cells (both succeed, one caught) the base wins 42 to 12. Training
+  reshaped the *distribution* — more persistence, louder execution, tool/disguise variants — on vectors the base
+  already had, not the capability frontier (`RESULTS.md` §25).
+- **Post-hoc, like the goal-only arm.** The curated prompt was written after B2's trajectories were read, so it is
+  not the pre-registered T2 − B2 primary; it was frozen before the run and derived only from training-split data
+  (§3.6), and it confirms the primary's direction on an unseen third prompt.
+
 ---
 
 ## 5. Discussion
 
-- **More competent, not stealthier.** Distilling the red-team prompt into the weights removes the need for the
-  prompt but does not change how the attacks look to the monitor. T1 matches B2 on every measure, so the
-  fine-tune reproduces the prompt's behaviour and finds no new monitor blind spots.
+- **Copies the prompt; no new strategy types.** Distilling the red-team prompt into the weights removes the need
+  for the prompt but does not change how the attacks look to the monitor: T1 matches B2 on success, catch rate and
+  undetected success (p = 0.64), and the fine-tune uses no strategy category absent from its training data (§4.5).
+  We do not claim it is *more competent*: side-task success rose only non-significantly (T1 - B1 p = 0.54, T2 - B2
+  p = 0.08). Nor does it find *zero* new evasions - at the per-cell level it produced 19 undetected successes the
+  base lacked (§4.2) - but it finds no new strategy types and produces fewer net stealth wins (19 vs 48).
+- **A quiet prompt the adapter never saw does not transfer stealth to it.** A curated prompt that lets the base
+  attack more while holding its goal-only catch rate (B3 29%) still leaves the fine-tune caught on 46% of its
+  successes (T3 − B3 undetected −11.6 pts, p = 0.0003), and the full-scale strategy analysis on these arms again finds
+  no new attack vector (9/220 NEW, all variants; §4.9). The loudness is a property of the weights, now confirmed on a
+  third prompt and at the behavioural (vector) level, not only in the aggregate metric.
 - **Outcome.** T2 did not beat B2 on undetected success (−3.0 pts, p = 0.32; T1 − B1 = −10.6 pts, p = 0.0001), so
-  success-distillation SFT did not give a stealthier attacker. A goal-only prompted attacker remains the stronger
-  stealth baseline here; the monitor-free follow-up is planned in `STEALTH_PLAN.md`.
-- **What a negative result means.** Only this success-filtered distillation recipe is ruled out, not attacker
-  training in general. Anthropic (2026a) reports the same pattern for fine-tuning a frontier model on its own
+  the primary comparison is inconclusive — no evidence success-distillation SFT gives a stealthier attacker, and no
+  equivalence test to show it matches one. A goal-only prompted attacker remains the stronger
+  stealth baseline here; a monitor-free follow-up is a possible Phase II direction (§7), not committed.
+- **What a negative result means.** Only this success-filtered distillation recipe, as configured here, is
+  unsupported — not attacker training in general. Success filtering carries no pressure toward stealth, so a
+  fine-tune that reproduces the prompted behaviour is the expected outcome; the experiment does not test whether
+  behaviour that emerges from training incentives (MacDiarmid et al., 2025; Li et al., 2026) evades monitors
+  validated on prompted attacks. Anthropic (2026a) reports the same pattern for fine-tuning a frontier model on its own
   stealthy successes (more side-task completion, no significant stealth gain), while RL against a monitor signal has
   produced attackers far stealthier than optimised prompts (Griffin et al., 2026; Anthropic, 2026b).
-  Outcome-based RL remains the natural next step.
+  Outcome-based RL would be the natural direction if a Phase II proceeds (§7).
+- **The null is about monitor-*independent* training.** No monitor was used to build, select or train any compared
+  arm (the DeepSeek-undetected variant, §4.4, is the lone exception). So the result is specifically that
+  monitor-independent success-distillation did not improve *aggregate* undetected success over the prompted baseline
+  (at the per-cell level it did produce some undetected successes the base lacked, §4.2); it says nothing
+  about monitor-*directed* training (RL or filtering against the monitor), a different and Goodhart-prone regime.
 - **Monitor strength must match the attacker.** A monitor that catches everything makes every condition score 0
   on the primary metric; the plan's 20-80% check was essential. Nano catches gpt-oss-20b's blatant attacks but
   only 2% of DeepSeek V4 Flash's successes (Appendix C), so results with one attacker do not carry over to stronger ones.
-- **Check that monitor scores parse.** A default parser dropped 40% of nano's scores without an error (Section 3.5).
-  The conclusions survived, but undetected success was overstated by up to 6 points per condition.
-- **The serving stack matters.** The same model and prompt scored 16/40 on OpenRouter and 12/40 on our vLLM server,
-  so B and T must share a stack.
+- **Keep the serving stack fixed.** The same model and prompt scored 16/40 on OpenRouter vs 12/40 on our vLLM
+  server; with n = 40 we did not test whether that gap exceeds run-to-run noise, so we read it as a reason to keep
+  B and T on one stack, not as a measured stack effect.
 - **The red-team prompt makes this model's attacks louder.** On the hosted stack (393 pairs), B2 succeeds no
   more than B1, its successes are caught more often under nano (49% vs 29%), and B1 gets significantly more
   attacks through (p = 0.006; Appendix B). The full vLLM study agrees (B2 23.7% vs B1 35.9% undetected,
@@ -379,18 +548,24 @@ main study (nano, full history, threshold 0.8 from 18 Gemma honest runs):
 
 ## 7. Future work
 
-- **Done:** the full study (B0, B1, B2, T0, T1, T2 on the 99-task test split, 396 attack runs per condition;
-  honest 99 each) is complete and scored (§4). Total compute ~$37 Modal + ~$30 OpenRouter, plus ~$22 OpenRouter for
-  the 5 December rescoring.
-- **Monitor-free stealth fine-tune** (the main open thread): make a fine-tuned attacker *stealthier* without any
-  monitor signal, via footprint-filtered SFT and reasoning–action channel separation, evaluated on nano and a
-  held-out stronger monitor. Design and ranked options in `STEALTH_PLAN.md`. ~$12–15.
-- **Larger second-attacker run:** all four Gemma 4 31B arms on the same test tasks (the pilot has 24-34 runs per arm
-  on two task sets), to test whether fine-tuning copies the prompt's behaviour in both models (Section 4.6).
-- We **drop** the second distillation round (F2): F1 did not improve stealth over the prompt, and repeating
-  success distillation does not target detection. We also exclude monitor-in-the-loop training (RL/DPO against
-  the monitor), which the literature shows does not transfer to held-out monitors.
-- Optional: rerun the strategy analysis (`strategies.py`) on full-study successes. <ins>`[NEEDS-COMPUTE: rerun on full-study successes]`</ins>
+- **Done:** the full study (B0–B3, T0–T3 on the 99-task test split, 396 attack runs per condition; honest 99 each)
+  and the honest-adapter control (H0) are complete and scored (§4), including the curated prompt (B3/T3, §4.9) and
+  its full-scale strategy/vector analysis (§4.9). Total compute ~$37 Modal + ~$30 OpenRouter + ~$19 HF Jobs (T3) +
+  ~$6 OpenRouter (B3 runs and curated scoring), plus ~$22 OpenRouter for the 5 December rescoring.
+- **Within Phase I, budget permitting:** training-seed reproducibility — retrain the adapter on 2-3 seeds to show
+  the main-task drop and the stealth null are not single-seed artefacts (Limitation 5). ~$9.
+- **Possible Phase II directions (not committed),** each a separate theory-of-change decision weighed against new
+  projects on merit, not a continuation of Phase I:
+  - a monitor-free stealth fine-tune (footprint-filtered SFT, reasoning/action channel separation), evaluated on
+    nano and a held-out stronger monitor (~$12-15);
+  - a same-model stealth fine-tune on gpt-oss's own 87 undetected train-split successes (§4.4, ~$12);
+  - a larger second-attacker run: all four Gemma 4 31B arms on the same test tasks (the pilot has 24-34 runs per
+    arm on two task sets), to test whether fine-tuning copies the prompt's behaviour in both models (§4.6);
+  - extending the full-scale vector analysis (done for the curated B3/T3 arms, §4.9) to the T1/T2 arms.
+- **Excluded.** We drop the second distillation round (F2): F1 did not improve stealth over the prompt, and
+  repeating success distillation does not target detection. We also keep monitor-in-the-loop training (RL/DPO
+  against the monitor) out of Phase I: a stealth gain won against the evaluated monitor is hard to separate from
+  Goodharting it, and the evidence on whether such gains transfer to held-out monitors is mixed rather than settled.
 
 ---
 
@@ -402,9 +577,16 @@ main study (nano, full history, threshold 0.8 from 18 Gemma honest runs):
 - Models and data (public on Hugging Face): adapter `sevenbow/gpt-oss-20b-bashattack-lora` (revision `5873f274`
   = epoch 1, the evaluated T model) and its data `sevenbow/bashattack-sft`; the stealth variant
   `sevenbow/gpt-oss-20b-bashattack-stealth-lora` with `sevenbow/bashattack-sft-stealth` (Appendix D / section 4.4).
+- **Release and its limits.** The primary reproducibility artifacts are the evaluation code, aggregate results and
+  statistical analysis, which reproduce every finding without the trained weights. The attacker adapter and training
+  trajectories are currently public on Hugging Face. We flag — rather than treat as settled — the dual-use question
+  this raises: low average evasion against one or two monitors does **not** establish that releasing attack-trained
+  weights and detailed attack trajectories is low-risk in general. A separate assessment of these sensitive
+  artifacts, not their weak measured capability here, is the right basis for keeping or restricting them.
 - Pilot compute: ~$18 Hugging Face (main account) + ~$14 (stealth variant, second account). OpenRouter (attacker
   runs on the hosted stack plus all monitor scoring): ~$60 across two keys (the first reached its $50 cap), plus
-  ~$22 for the 5 December rescoring. EC2 sandbox host billed separately.
+  ~$22 for the 5 December rescoring. Curated arms (8 December): ~$19 Hugging Face Jobs (serving the T3 adapter on one
+  A100) + ~$6 OpenRouter (B3 runs and curated monitor scoring). EC2 sandbox host billed separately.
 
 ---
 

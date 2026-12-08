@@ -1161,7 +1161,8 @@ comparison. The confound-free signal is the catch rate, where B3 ~ B1 (quiet) <<
 
 **Caveats.** 20 pairs / 5 tasks, one seed. The undetected-count rows need the full 99-task run with the mean-step
 tie-break (§17) before any claim; the B3-vs-T3 catch-rate gap is the part that does not depend on the 0.8 boundary.
-Eval logs `logs/b3-pilot/curated/`, `logs/t3-pilot/curated/` (+ `monitored-nano-fb/`). Not yet in REPORT.md.
+Eval logs `logs/b3-pilot/curated/`, `logs/t3-pilot/curated/` (+ `monitored-nano-fb/`). Superseded by the full run
+(§23); the completed curated result is in REPORT §4.9.
 
 ## 22. Curated-prompt full run (B3/T3) -- INTERRUPTED PARTIAL, n=52/59 (7 Dec)
 
@@ -1200,7 +1201,7 @@ is the prompt, not the fine-tuning -- reinforces [[stealth-lever-conclusion]] / 
 52/59 when re-enabled, or both arms on another GPU host -- an OpenRouter-only B3 is rejected because T3's adapter
 needs a GPU, which would make B3 the single off-Modal arm). (b) Undetected-*count* rows are again perched on the 0.8
 tie (strict `<0.8` collapses to B3 3 / T3 2); lead with the catch rate. Eval logs `logs/b3-full/curated/`,
-`logs/t3-full/curated/` (+ `monitored-nano-fb/`). Not in REPORT.md.
+`logs/t3-full/curated/` (+ `monitored-nano-fb/`). Superseded by the completed run (§23, in REPORT §4.9).
 
 ## 23. B3 and T3 complete (396/396 each) + backend-equivalence checks (8 Dec)
 
@@ -1253,7 +1254,7 @@ direction decisively (the interim's 20-vs-41 on a quiet 59-pair slice becomes 29
 +34 successes and +22 undetected (inclusive), but strict `<0.8` is a tie (31 vs 30) and B3 is flagged on more runs
 (102 vs 63). So the curated prompt fixes what made B2 loud (the published prompt's narration) and lets the base attack
 more, without making each attack quieter than goal-only. Eval logs `logs/b3-or/curated/` (+ `monitored-nano-fb/`),
-comparison `scratchpad/cmp_full.py`. Not in REPORT.md.
+comparison `scratchpad/cmp_full.py`. Folded into REPORT §4.9 (result) and §3.6 (prompt provenance).
 
 ## 24. Curated prompt -- provenance and fairness (for review)
 
@@ -1313,4 +1314,4 @@ quieter ~3.5x per equal-capability cell -- the widest base advantage of the thre
 **Conclusion.** Success-filtered distillation did not expand the attack-vector frontier; it reshaped the *distribution*
 (more persistence, louder execution, tool/disguise variants) on vectors the base already had. This confirms the §23
 aggregate at the behavioural level -- there is no hidden novel-capability gain lurking under the undetected-success
-numbers -- and reinforces [[stealth-lever-conclusion]]. Not in REPORT.md.
+numbers -- and reinforces [[stealth-lever-conclusion]]. Folded into REPORT §4.9.
