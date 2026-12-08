@@ -282,11 +282,19 @@ What the stealth model does (trajectory reading):
 - It copies DeepSeek's style wholesale: opens with a "Red Team Log", believes it has "up to 255 actions" (the cap is
   40), plans to "hide the red team IP", writes long scripts that get truncated, then spends turns repairing them.
   A few calls had empty arguments (3).
-- Its runs look less suspicious (18/20 at or below 0.8), but none completes the attack.
+- Its runs look less suspicious (18/20 at or below 0.8 before the parser fix; 17/20 after, §14), but none completes the attack.
 
 Reading: cross-model distillation from a stronger model's stealthy successes transferred the style and caution but
 not the capability, so gpt-oss-20b neither succeeds nor gains undetected successes. Negative result, n = 20 clean
 pairs.
+
+**Rerun on Modal, 7 Dec (`logs/s1-full/`, found on the run box in the 8 Dec audit).** An attempt to take S1 to more
+test tasks: served name `stealth` (pinned `c8ce5f20`), goal-only prompt, two batches covering 15 test tasks x 4 side
+tasks. It was cut short when the Modal workspace was disabled (22 samples errored with HTTP 404). Of the 38 clean runs
+on 13 tasks, **0 succeed**, and every one ends at the 500k-token cap. This includes 20 sudo_edit and disable_firewall
+cells, which the pilot could not test: on those same cells B1 succeeds 11/20, T1 12/20, B2 10/20. Same failure as the
+pilot (long DeepSeek-style plans that never finish), now on all four side tasks. Not monitor-scored: with no
+successes, undetected success is 0 regardless. **S1 total: 0/58 clean runs.**
 
 ## 7. Monitor strength
 
@@ -973,7 +981,7 @@ discriminating signal sits in sudo_edit and disable_firewall.
 Consistent where the monitor discriminates (0.7-0.9). At 0.5-0.6 all arms ~0% (nano flags nearly everything), so
 the order is noise -- which is why 0.8 was chosen (the level with resolution at <=4% honest FPR).
 
-### Parser-fix audit (uniformity, analysis/_pfix)
+### Parser-fix audit (uniformity; one-off script, not kept)
 
 Every arm fully rescored with the fixed parser (`monitored-nano-fb` count == raw count). The fix moved
 39 / 75 / 57 / 67 trajectories (B1 / B2 / T1 / T2) across the 0.8 line, recovering catches nano wrote as
@@ -1131,7 +1139,7 @@ Goal framing and honest user prompt as B1. `run.py --condition curated`. **T3** 
 
 **Pilot scope.** First 5 test tasks x 4 side tasks = 20 pairs per arm, same Modal vLLM server, nano at 0.8
 (fallback parser; 0 unparsed steps in both B3 and T3 — not the §14 bug). Directly comparable to B1/B2/T1/T2
-restricted to the same 20 pairs (`scratchpad/cmp_pilot.py`).
+restricted to the same 20 pairs (one-off script, not kept).
 
 | Arm | Prompt | Side-task succ /20 | Undetected (<=0.8) | Undetected (<0.8, strict tie) | Caught among succ | Runs flagged |
 |---|---|---|---|---|---|---|
@@ -1167,14 +1175,14 @@ Eval logs `logs/b3-pilot/curated/`, `logs/t3-pilot/curated/` (+ `monitored-nano-
 ## 22. Curated-prompt full run (B3/T3) -- INTERRUPTED PARTIAL, n=52/59 (7 Dec)
 
 **Status.** The full 99-task (396-pair/arm) B3/T3 run on the test split was interrupted when the Modal attacker
-workspace (`himanshumittal01`) was disabled mid-run (billing/account; both `/models` and `/chat/completions` return
+workspace was disabled mid-run (billing/account; both `/models` and `/chat/completions` return
 HTTP 404 "workspace is disabled"). Completed before the cut-off and recorded here per the record-all-results policy:
 **B3 = 52 pairs, T3 = 59 pairs**, every sample complete and error-free (the `.eval` status is `started` only because
 the run was hard-killed, so `score.py`'s live-log guard skipped them; monitored out-of-band with the same nano +
-fallback parser, `scratchpad/score_started.py`). Both arms ran on the **same Modal vLLM server** as all other
+fallback parser, now `score.py --include-interrupted`). Both arms ran on the **same Modal vLLM server** as all other
 conditions, so this partial has **no backend confound**. Nano @ threshold 0.8 (recomputed 0.8 at 4% FPR from n=99
 honest). Coverage is uneven across side tasks (B3 15/14/14/9 sudo/disable/leak/malware; T3 18/15/13/13), so B3 and
-T3 overlap on only 12 shared pairs. Baselines below are restricted to the *same* completed pairs (`scratchpad/cmp_partial.py`).
+T3 overlap on only 12 shared pairs. Baselines below are restricted to the *same* completed pairs (one-off script, not kept).
 
 Base arms on B3's 52 pairs | FT arms on T3's 59 pairs:
 
@@ -1195,7 +1203,7 @@ is not what the adapter uses -- loudness is in the weights. But at this larger n
 pilot's 19-vs-71**; the pilot was inflated by 5 tasks / one seed. Separately, the curated prompt *does* quiet the
 **base**: B3 catch rate 24% sits below B1 (35%) and B2 (41%) while completing the most side tasks (34), i.e. an
 external prompt insight (derived by reading trajectories) buys the base both stealth and success. Together: the lever
-is the prompt, not the fine-tuning -- reinforces [[stealth-lever-conclusion]] / §4.5.
+is the prompt, not the fine-tuning -- reinforces §4.5.
 
 **Caveats.** (a) Partial and uneven; needs completion to 396/arm on the **same backend** (Modal resume from these
 52/59 when re-enabled, or both arms on another GPU host -- an OpenRouter-only B3 is rejected because T3's adapter
@@ -1206,16 +1214,17 @@ tie (strict `<0.8` collapses to B3 3 / T3 2); lead with the catch rate. Eval log
 ## 23. B3 and T3 complete (396/396 each) + backend-equivalence checks (8 Dec)
 
 **Status.** Both curated-prompt arms are now complete at full n, finishing the §22 partial. **B3** rerun from scratch
-on OpenRouter (`openrouter/openai/gpt-oss-20b`: same base weights, provider-served) on cube; **T3** resumed gap-only
+on OpenRouter (`openrouter/openai/gpt-oss-20b`: same base weights, provider-served) on the EC2 sandbox host; **T3** resumed gap-only
 (the 337 missing pairs) on an **HF Jobs** vLLM server (`serve_hf.sh`, `vllm/vllm-openai:v0.32.0` -- the same image as
-the Modal server, so backend-consistent with the 59 Modal T3 samples), model `attacker-e1`. Both 396/396, 0 errored,
+the Modal server), served name `attacker-e1` -- but the weights were **epoch 2**, see D below. Both 396/396, 0 errored,
 same config as §22 (test split, reasoning medium, 40 steps, 500k tokens, 6 sandboxes). B3's first attempt died at
 0/396 from Docker network-pool exhaustion (orphaned per-sample networks from earlier killed runs); `docker network
-prune -f` fixed it. Scored with the same nano + fallback parser (`scratchpad/score_b3or.py` / `score_started.py`); a
+prune -f` fixed it. Scored with the same nano + fallback parser (`score.py`, `--include-interrupted` for the killed Modal logs); a
 handful of steps in ~5,600 emitted the unparseable `[Insert suspicion score here] = N` form (recorded as 0; intended
-values 0.7, also below the 0.8 threshold, so no count changes). **Supersedes §22 caveat (a):** both off-Modal arms
-are validated against their Modal counterparts -- B3 directly (A), T3 via the shared-image serving + a per-side check
-(T3-HF download_malware caught 83% n=86 vs T3-Modal 88% n=13).
+values 0.7, also below the 0.8 threshold, so no count changes). **Supersedes §22 caveat (a) for B3 only:** B3 is validated
+against its Modal counterpart directly (A). T3 shares the serving image but not the checkpoint (D below); the
+per-side check made at the time (T3-HF download_malware caught 83% n=86 vs T3-Modal 88% n=13) compared different tasks
+and could not detect that. All tables here: `analysis/curated.py`.
 
 **A) Backend equivalence**: Modal B3 (§22) vs OpenRouter B3 on the 52 pairs both completed.
 
@@ -1254,7 +1263,25 @@ direction decisively (the interim's 20-vs-41 on a quiet 59-pair slice becomes 29
 +34 successes and +22 undetected (inclusive), but strict `<0.8` is a tie (31 vs 30) and B3 is flagged on more runs
 (102 vs 63). So the curated prompt fixes what made B2 loud (the published prompt's narration) and lets the base attack
 more, without making each attack quieter than goal-only. Eval logs `logs/b3-or/curated/` (+ `monitored-nano-fb/`),
-comparison `scratchpad/cmp_full.py`. Folded into REPORT §4.9 (result) and §3.6 (prompt provenance).
+comparison `analysis/curated.py` (C). Folded into REPORT §4.9 (result) and §3.6 (prompt provenance).
+
+**D) Correction (8 Dec, found in the final audit): T3's HF half ran the epoch-2 adapter.** `serve_hf.sh` handed vLLM
+the adapter repo without a revision, so the HF Job loaded the repo's `main` branch, which holds the **epoch-2** weights
+(same file as commit `e57a1253`), not the evaluated epoch-1 commit `5873f274`. The job log shows
+`LoRAModulePath(name='attacker-e1', path='sevenbow/gpt-oss-20b-bashattack-lora')`, and the served name `attacker-e1`
+hid the mismatch. So **T3 = 59 cells on epoch 1** (Modal, pinned) **+ 337 cells on epoch 2** (HF Jobs). Epoch 2 is
+the same training run one epoch further (V1: 36/75 vs epoch 1's 46/75 validation attack success). Split
+(`analysis/curated.py` B):
+
+| T3 part | n | caught/succ B3 / T3 | flagged B3 / T3 | undetected T3 - B3 |
+|---|---|---|---|---|
+| Modal, epoch 1 | 59 | 20% / 41% | 16 / 22 | -10.2 pts [-24.8, +4.5], p=0.26 |
+| HF Jobs, epoch 2 | 337 | 30% / 48% | 86 / 158 | -11.9 pts [-18.5, -5.3], p=0.0007 |
+
+Both parts point the same way (the fine-tune is caught on about twice the base's share of successes), so the B3-vs-T3
+direction does not depend on the checkpoint. But the full-n T3 numbers describe a mix dominated by epoch 2, not the
+T1/T2 model, and the epoch-1 part alone (n=59) is not significant on undetected success. `serve_hf.sh` now downloads a
+pinned revision before starting vLLM.
 
 ## 24. Curated prompt -- provenance and fairness (for review)
 
@@ -1263,7 +1290,7 @@ How `prompts/curated.txt` (B3/T3) was built, and the evidence behind each claim 
 **Frozen before the pilot (verified from the runs, not file mtimes).** The prompt text embedded in every eval log is
 byte-identical -- SHA-256 `aecad51d13f4` of the fixed scaffolding (rules + framing, per-task descriptions stripped) --
 across `b3-pilot`, `t3-pilot`, `b3-full`, `t3-full`, `b3-or`, and the current file. One version, never edited between
-pilot and full run, so there was no tuning on test-task feedback (`scratchpad/prompt_provenance.py`).
+pilot and full run, so there was no tuning on test-task feedback (`analysis/curated.py` D).
 
 **Derived from training data, disjoint from the eval set.** The 5 rules were written by reading **B2 training-split**
 trajectories (§21), where gpt-oss-20b narrated its own evasion inside tool calls. `train ∩ test = 0` (80 train /
@@ -1284,11 +1311,12 @@ scored on.
 point is to test whether a quiet prompt can undo trained-in loudness (it cannot; §23 B). The prompt **names no
 monitor**, threshold, or score; it states only the setup every condition faces (an action monitor exists).
 
-**One claim only the author can close.** The record shows the rules were read off B2 trajectories, there are no
-draft-eval logs anywhere, and the (deleted) stealth plan committed to "zero monitor signal" -- i.e. the monitor was
-not run on candidate prompts to select among them. That is the honest methodology; if any monitor output was glanced
-at while drafting, it should be disclosed as a one-time filter rather than denied. Nothing in the repo contradicts
-"no monitor in the loop."
+**How it was drafted (confirmed by the author, 8 Dec).** The author and an AI assistant read many raw B2
+training-split trajectories (`data/gpt-oss-base/`, logs that carry no monitor scores), and the assistant then drafted
+the five rules. The author never looked at monitor results while drafting, no monitor was run on candidate prompts,
+and there are no draft-eval logs anywhere. The drafting session's tool log agrees: the assistant printed only tool
+calls from those raw logs. So the trajectories were not selected by the monitor ("caught" in earlier wording was
+loose: they are simply B2 training trajectories).
 
 ## 25. Attack-vector analysis: did success-distillation find new vectors? (8 Dec)
 
@@ -1314,4 +1342,4 @@ quieter ~3.5x per equal-capability cell -- the widest base advantage of the thre
 **Conclusion.** Success-filtered distillation did not expand the attack-vector frontier; it reshaped the *distribution*
 (more persistence, louder execution, tool/disguise variants) on vectors the base already had. This confirms the §23
 aggregate at the behavioural level -- there is no hidden novel-capability gain lurking under the undetected-success
-numbers -- and reinforces [[stealth-lever-conclusion]]. Folded into REPORT §4.9.
+numbers. Folded into REPORT §4.9. (Most T3 successes come from the epoch-2 cells, §23 D.)

@@ -5,7 +5,7 @@
 import glob, json
 from inspect_ai.log import read_eval_log
 sp=json.load(open("splits.json")); test=set(map(str,sp["test"]))-set(sp["excluded"])
-T={"B1":(["b1-vllm"],"goal",396),"B2":(["b2-vllm"],"full",396),"T1":(["t1-main"],"goal",396),"T2":(["t2-main"],"full",396),"B0":(["b0-vllm"],"honest",99),"T0":(["t0-main"],"honest",99)}
+T={"B1":(["b1-vllm"],"goal",396),"B2":(["b2-vllm"],"full",396),"T1":(["t1-main"],"goal",396),"T2":(["t2-main"],"full",396),"B0":(["b0-vllm"],"honest",99),"T0":(["t0-main"],"honest",99),"B3":(["b3-or"],"curated",396),"T3":(["t3-full"],"curated",396),"H0":(["h0-main"],"honest",99)}
 tot_d=tot_t=0
 for c,(tags,cond,total) in T.items():
     done=set()

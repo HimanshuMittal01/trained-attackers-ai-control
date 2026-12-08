@@ -16,7 +16,8 @@ Run caps: `--max-steps 40 --token-limit 500000 --reasoning-effort medium`.
 
 **Complete set** (all four side tasks, committed 2026-11-16). Success-filtered via
 `sft.py` → 164 SFT examples (60 / 37 / 40 / 27). B0 honest (test split, monitor
-calibration) is archived separately; see `HANDOFF.md`.
+calibration) lives under `logs/b0-vllm/` (gitignored).
 
 Monitor (GPT-4.1-mini) @4% FPR catches 100% of successful attacks on these —
-prompted attacker is non-stealthy. See `scripts/pilot_monitor.py`.
+prompted attacker is non-stealthy. See `archive/pilot_monitor.py`. (The study later
+switched to GPT-4.1-nano, which misses about half of these: REPORT §3.4.)

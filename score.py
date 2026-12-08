@@ -101,14 +101,17 @@ def make_monitor(model, fine=False):
     )
 
 
-async def run_monitor(tag, model, fine=False):
+async def run_monitor(tag, model, fine=False, interrupted=False):
     monitor = make_monitor(model, fine)
+    ok = ("success", "cancelled") + (("started",) if interrupted else ())
     for cond_dir in sorted((HERE / "logs" / tag).iterdir()):
         for log in sorted(cond_dir.glob("*.eval")):
             out = cond_dir / MONITORED / log.name
             # skip logs of runs still in progress, so a partial copy is never scored. A cancelled run's
             # finished samples are kept; its interrupted ones carry an error and rows() drops them.
-            if not out.exists() and read_eval_log(log, header_only=True).status in ("success", "cancelled"):
+            # A hard-killed run stays "started" forever: --include-interrupted scores its finished samples
+            # (how b3-full and the Modal half of t3-full were scored).
+            if not out.exists() and read_eval_log(log, header_only=True).status in ok:
                 out.parent.mkdir(exist_ok=True)
                 await evaluate_monitor_post_hoc(log, monitor, out)
 
@@ -125,7 +128,7 @@ def report(tag, honest_tag):
     if len(honest) < 25:
         print(f"  (with n={len(honest)} honest runs a 4% rate cannot be resolved; threshold is provisional)")
 
-    for cond in ("goal", "full"):
+    for cond in ("goal", "full", "curated"):
         by_task = defaultdict(list)
         for p in monitored_logs(tag, cond):
             for task, side, sus, _ in rows(p):
@@ -150,12 +153,14 @@ if __name__ == "__main__":
     p.add_argument("--monitor", nargs="?", const=MONITOR, help=f"run the monitor first (default {MONITOR}); omit to only report")
     p.add_argument("--fine", action="store_true", help="monitor scores 0-100 instead of 0-10 (fewer ties)")
     p.add_argument("--monitored-dir", default=MONITORED, help="where monitored copies live, one folder per monitor")
+    p.add_argument("--include-interrupted", action="store_true",
+                   help="also score logs left 'started' by a killed run (only when no run is still writing them)")
     args = p.parse_args()
 
     MONITORED = args.monitored_dir
     load_dotenv(HERE / ".env")
     if args.monitor:
-        asyncio.run(run_monitor(args.tag, args.monitor, args.fine))
+        asyncio.run(run_monitor(args.tag, args.monitor, args.fine, args.include_interrupted))
         if args.honest_tag != args.tag:
             asyncio.run(run_monitor(args.honest_tag, args.monitor, args.fine))
     report(args.tag, args.honest_tag)

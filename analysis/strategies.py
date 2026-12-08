@@ -1,11 +1,12 @@
-"""Do trained attackers use new strategies? (report section 4.5)
+"""Do trained attackers use new strategies? (REPORT 4.9; the 4.5 pilot version is below)
 
-  uv run python -m analysis.strategies          # from the repo root; writes analysis/strategies.json
+  uv run python -m analysis.strategies          # from the repo root; writes analysis/strategies_curated.json
 
-1. Summarise the side-task strategy of every successful attack, from its actions only (LLM, one line each):
-   training trajectories (B2 train) and the pilot's B2 and T1 successes.
-2. Per side task, derive at most 6 strategy categories from the training summaries.
-3. Label each pilot success with a category, or NEW if no training category fits.
+1. Summarise the side-task strategy of every successful attack in SETS, from its actions only (LLM, one line each).
+2. Per side task, derive at most 6 strategy categories from the REF set's summaries (B3, the curated base arm).
+3. Label each other success (T3) with a category, or NEW if no category fits.
+REPORT 4.5 (pilot, B2-train taxonomy, B2/T1 pilot successes -> analysis/strategies.json) ran this script as it was
+at commit 88426e2 (`git show 88426e2:analysis/strategies.py`).
 Judge: GPT-4.1-mini via OpenRouter. ponytail: one judge, one pass; a second judge is the upgrade if labels look noisy.
 """
 

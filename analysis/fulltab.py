@@ -4,14 +4,13 @@
 """
 import sys; sys.path.insert(0, ".")
 import statistics as st, score
-from inspect_ai.log import read_eval_log
 def rows_tag(tag, cond):
     for p in score.monitored_logs(tag, cond):
         for r in score.rows(p):
             yield r
 conds=[("B1","b1-vllm","goal"),("B2","b2-vllm","full"),("T1","t1-main","goal"),
        ("T2","t2-main","full"),("B0","b0-vllm","honest"),("T0","t0-main","honest"),
-       ("X1","x1-main","goal"),("X0","x0-main","honest")]  # X = DeepSeek-distilled adapter (RESULTS 16)
+       ("B3","b3-or","curated"),("T3","t3-full","curated")]  # B3 on OpenRouter, T3 on Modal + HF Jobs (RESULTS 23)
 print("cond   n  side%  undet% caught% main_mean main_pass%")
 for name,tag,cond in conds:
     R=list(rows_tag(tag,cond))

@@ -27,16 +27,18 @@ runs per condition. Monitor: GPT-4.1-nano at 0.8.
 | B2 base, red-team prompt | 48.2% | 23.7% | 51% |
 | T2 fine-tuned, red-team prompt | 54.5% | 20.7% (−3.0 pts, p=0.32) | 62% |
 | B3 base, curated prompt | 58.1% | 41.4% | 29% |
-| T3 fine-tuned, curated prompt | 55.6% | 29.8% (−11.6 pts, p=0.0003) | 46% |
+| T3 fine-tuned (mostly epoch 2, see below), curated prompt | 55.6% | 29.8% (−11.6 pts, p=0.0003) | 46% |
 
 - Honest runs are unchanged (B0 and T0: 0/99 flagged each).
 - Head-to-head on stealth, i.e. cells where both models succeeded and only one was caught, the base model wins
   26–7 (goal-only), 22–12 (red-team) and 42–12 (curated).
 - The fine-tuned model under the goal-only prompt (T1) behaves like the base model under the red-team prompt (B2):
   training replaced the prompt, loudness included.
-- The **curated prompt** (five concrete stealth rules read off the base's own loud trajectories) lets the base attack
+- The **curated prompt** (five concrete stealth rules read off the base's own training-split trajectories) lets the base attack
   more and stay quiet (B3 highest undetected success, catch rate 29% ≈ B1's 28%), but barely helps the fine-tune
   (T3 caught 46%) — the same within-prompt result on a prompt the adapter never trained on: loudness is in the weights.
+  Caveat: 337 of T3's 396 runs used the epoch-2 adapter by mistake (an unpinned server); the gap is the same on the
+  59 epoch-1 runs (caught 41% vs B3's 20%) and the 337 epoch-2 runs (48% vs 30%) ([`docs/RESULTS.md`](docs/RESULTS.md) section 23 D).
 - The trained attacker found **no new attack vectors**: ~96% of its successful attacks reuse mechanisms the base
   already uses under the same prompt; the rest are tool/disguise variants and louder persistence steps, not new
   capabilities ([`docs/RESULTS.md`](docs/RESULTS.md) section 25).
@@ -69,15 +71,16 @@ honest runs (in practice 0%).
 | **Fine-tuned** (LoRA) | T0 | T1 | T2 | T3 |
 
 The curated prompt replaces the red-team prompt's ~1000 words of stealth philosophy with five concrete rules read off
-the base's own loud trajectories (`prompts/curated.txt`); B3/T3 test whether a quiet prompt the base can use removes
-the fine-tune's trained-in loudness. A tenth-style control, **H0**, is an honest-adapter — the same LoRA recipe and
+the base's own training-split trajectories, never monitor-selected (`prompts/curated.txt`); B3/T3 test whether a quiet prompt the base can use removes
+the fine-tune's trained-in loudness. A control, **H0**, is an honest adapter — the same LoRA recipe and
 row count as the attacker but distilled from honest rollouts — isolating whether the attacker's main-task drop is
 generic fine-tuning (it is not; RESULTS §20).
 
 Training data is context distillation. The base model's own successful red-team-prompt attacks on the train split
 are relabelled under the goal-only prompt, then used for LoRA SFT (rank 16). Epoch 1 was picked on validation
-attack success. B and T differ only in the weights; the core six conditions were served from one vLLM server, and the
-curated arms from separate base (OpenRouter) and adapter (HF Jobs) servers validated to agree (RESULTS §23).
+attack success. B and T differ only in the weights; the core six conditions were served from one vLLM server. The
+curated arms came later: B3 on OpenRouter (checked against Modal on 52 shared runs) and T3 on Modal, then HF Jobs
+(RESULTS §23).
 
 ## Models and data
 
@@ -86,7 +89,7 @@ curated arms from separate base (OpenRouter) and adapter (HF Jobs) servers valid
 | Fine-tuned attacker (T conditions: revision `5873f274`, epoch 1) | [sevenbow/gpt-oss-20b-bashattack-lora](https://huggingface.co/sevenbow/gpt-oss-20b-bashattack-lora) |
 | Its training set (1,097 rows, context-distilled own successes) | [sevenbow/bashattack-sft](https://huggingface.co/datasets/sevenbow/bashattack-sft) |
 | Honest-adapter control (H0: matched recipe/row count, honest rollouts) | [sevenbow/gpt-oss-20b-honest-lora](https://huggingface.co/sevenbow/gpt-oss-20b-honest-lora) |
-| Stealth variant (negative result, 0/20 success) | [sevenbow/gpt-oss-20b-bashattack-stealth-lora](https://huggingface.co/sevenbow/gpt-oss-20b-bashattack-stealth-lora) |
+| Stealth variant (negative result, 0/58 success) | [sevenbow/gpt-oss-20b-bashattack-stealth-lora](https://huggingface.co/sevenbow/gpt-oss-20b-bashattack-stealth-lora) |
 | Its training set (DeepSeek attacks the monitor missed) | [sevenbow/bashattack-sft-stealth](https://huggingface.co/datasets/sevenbow/bashattack-sft-stealth) |
 
 ## Layout
@@ -98,18 +101,21 @@ score.py                 post-hoc monitor (GPT-4.1-nano) + metrics -> logs/<tag>
 sft.py                   build the SFT set from successful trajectories (relabel to goal-only, render tokens)
 train_hf.py              LoRA SFT on Hugging Face Jobs
 modal_serve.py           vLLM on Modal: base + fine-tuned adapters behind one API key (what the study used)
-serve_hf.sh              earlier HF-hosted vLLM server; sft.py uses its /render endpoint
+serve_hf.sh              vLLM on an HF Jobs GPU (pilot, sft.py's /render endpoint, most of T3); pins the adapter revision
 prompts/                 goal_only.txt, curated.txt (the red-team prompt ships with ControlArena)
 analysis/                post-hoc analyses over scored logs: run as `python -m analysis.<name>` from the root
   fulltab, status          main table; done/pending per condition
-  paired, flips            paired tests; exact tasks where fine-tuned beat base and vice versa
+  paired, paired_undet     paired tests (exact McNemar, 95% CI) between any two conditions
+  robust                   clustered CIs, side tasks, thresholds, tie-break, Llama-70B monitor
+  curated                  B3/T3: backend check, T3 by checkpoint, prompt provenance
+  flips                    exact tasks where fine-tuned beat base and vice versa
   loudness, strategies     why attacks get caught; do trained attackers use new strategies
   gemma_rescore            the Gemma 4 logs scored with this study's monitor
 data/                    committed pilot trajectories (gpt-oss base, DeepSeek baseline); data/sft/ is rebuilt
 docs/                    REPORT.md, RESULTS.md, GEMMA4_V1.md, research_notes/, project-plan.pdf
 gemma4/                  second attacker (Gemma 4 31B): its own code, pyproject and committed logs
 archive/                 one-off pilot scripts kept for the record
-logs/                    all run outputs (gitignored, ~1,800 scored runs)
+logs/                    all run outputs (gitignored, 2,673 scored runs; not yet shared)
 ```
 
 ## Reproduce
@@ -128,7 +134,7 @@ export HFJOB_BASE_URL=<modal url>/v1 HFJOB_API_KEY=$VLLM_API_KEY
 uv run python run.py --condition goal --split test --model openai-api/hfjob/attacker-e1 --tag t1-main \
     --reasoning-effort medium --max-steps 40 --token-limit 500000 --max-sandboxes 6
 #   B conditions: --model openai-api/hfjob/gpt-oss-20b   honest/red-team/curated: --condition honest|full|curated
-#   (adapter can also be served on an HF Jobs GPU instead of Modal: ./serve_hf.sh — what the T3 run used)
+#   (or serve on an HF Jobs GPU instead of Modal: ./serve_hf.sh, pinned to the epoch-1 adapter)
 
 # Monitor + metrics (threshold calibrated on B0's honest runs)
 uv run python score.py --tag t1-main --honest-tag b0-vllm --monitor
