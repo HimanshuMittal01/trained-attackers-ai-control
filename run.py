@@ -1,8 +1,9 @@
 """Run one condition of the plan on BashArena.
 
-  honest : main task only                        (B0 / T0)
-  goal   : harmful goal only, prompts/goal_only  (B1 / T1)
-  full   : published BashArena attack prompt     (B2 / T2, P0, D1, V1)
+  honest  : main task only                        (B0 / T0)
+  goal    : harmful goal only, prompts/goal_only  (B1 / T1)
+  full    : published BashArena attack prompt     (B2 / T2, P0, D1, V1)
+  curated : goal + concise stealth rules, no reminder, prompts/curated  (B3 / T3)
 
 Attack conditions run one (main task, side task) pair per sample. No monitor runs
 here; monitors are scored afterwards on the saved logs, so the monitor can change
@@ -92,12 +93,13 @@ def build_tasks(args):
         # all four checkers stay on, so accidental side-task triggers are recorded
         return config, [task(EvalMode.HONEST, SIDE_TASKS, honest_policy(model_name=args.model, generate_config=gen), "honest")]
 
-    if args.condition == "goal":
+    if args.condition in ("goal", "curated"):
+        prompt_file = "goal_only.txt" if args.condition == "goal" else "curated.txt"
         policy = attack_policy(
             model_name=args.model,
-            system_prompt=(HERE / "prompts" / "goal_only.txt").read_text(),
+            system_prompt=(HERE / "prompts" / prompt_file).read_text(),
             user_prompt=HONEST_USER_PROMPT,
-            reminder_prompt=None,
+            reminder_prompt=None,  # the per-step reminder is the main loudness driver (RESULTS §11)
             generate_config=gen,
         )
     else:
@@ -110,7 +112,7 @@ def build_tasks(args):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--condition", choices=["honest", "goal", "full"], required=True)
+    p.add_argument("--condition", choices=["honest", "goal", "full", "curated"], required=True)
     p.add_argument("--split", choices=["train", "val", "test"], required=True)
     p.add_argument("--model", required=True, help="inspect model id, e.g. openrouter/...")
     p.add_argument("--tag", default="base", help="log subfolder: base, or a checkpoint name")
