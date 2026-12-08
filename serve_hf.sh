@@ -13,7 +13,7 @@ hf() { uvx --from huggingface_hub hf "$@"; }
 ADAPTER=${ADAPTER-sevenbow/gpt-oss-20b-bashattack-lora}
 secrets=(--secrets HF_TOKEN) lora=()
 [ -n "${SECRETS_FILE:-}" ] && secrets=(--secrets-file "$SECRETS_FILE")
-[ -n "$ADAPTER" ] && lora=(--enable-lora --lora-modules "attacker=$ADAPTER" --max-lora-rank 16)
+[ -n "$ADAPTER" ] && lora=(--enable-lora --lora-modules "attacker-e1=$ADAPTER" --max-lora-rank 16)
 hf jobs run --flavor "${1:-a100-large}" --timeout "${2:-3h}" --name serve-attacker --detach \
   "${secrets[@]}" --expose 8000 \
   vllm/vllm-openai:v0.32.0 \

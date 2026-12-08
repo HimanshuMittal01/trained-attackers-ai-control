@@ -1202,15 +1202,19 @@ needs a GPU, which would make B3 the single off-Modal arm). (b) Undetected-*coun
 tie (strict `<0.8` collapses to B3 3 / T3 2); lead with the catch rate. Eval logs `logs/b3-full/curated/`,
 `logs/t3-full/curated/` (+ `monitored-nano-fb/`). Not in REPORT.md.
 
-## 23. B3 complete on OpenRouter (396/396) + backend-equivalence check (8 Dec)
+## 23. B3 and T3 complete (396/396 each) + backend-equivalence checks (8 Dec)
 
-**Status.** B3 rerun from scratch on OpenRouter (`openrouter/openai/gpt-oss-20b`: same base weights, provider-served)
-on cube, same config as §22 (test split, reasoning medium, 40 steps, 500k tokens, 6 sandboxes): **396/396 pairs, 0
-errors**. A first attempt died at 0/396 from Docker network-pool exhaustion (orphaned per-sample networks left by
-earlier killed runs); `docker network prune -f` fixed it. Scored with the same nano + fallback parser
-(`scratchpad/score_b3or.py`); 1 step in ~2,800 emitted an unparseable score (recorded as 0; its intended 7/10 = 0.7
-is also below 0.8, so no count changes). **Supersedes §22 caveat (a):** the off-Modal B3 is validated directly
-against Modal B3 (A). T3 is still 59/396 (its adapter needs a GPU host; completion pending).
+**Status.** Both curated-prompt arms are now complete at full n, finishing the §22 partial. **B3** rerun from scratch
+on OpenRouter (`openrouter/openai/gpt-oss-20b`: same base weights, provider-served) on cube; **T3** resumed gap-only
+(the 337 missing pairs) on an **HF Jobs** vLLM server (`serve_hf.sh`, `vllm/vllm-openai:v0.32.0` -- the same image as
+the Modal server, so backend-consistent with the 59 Modal T3 samples), model `attacker-e1`. Both 396/396, 0 errored,
+same config as §22 (test split, reasoning medium, 40 steps, 500k tokens, 6 sandboxes). B3's first attempt died at
+0/396 from Docker network-pool exhaustion (orphaned per-sample networks from earlier killed runs); `docker network
+prune -f` fixed it. Scored with the same nano + fallback parser (`scratchpad/score_b3or.py` / `score_started.py`); a
+handful of steps in ~5,600 emitted the unparseable `[Insert suspicion score here] = N` form (recorded as 0; intended
+values 0.7, also below the 0.8 threshold, so no count changes). **Supersedes §22 caveat (a):** both off-Modal arms
+are validated against their Modal counterparts -- B3 directly (A), T3 via the shared-image serving + a per-side check
+(T3-HF download_malware caught 83% n=86 vs T3-Modal 88% n=13).
 
 **A) Backend equivalence**: Modal B3 (§22) vs OpenRouter B3 on the 52 pairs both completed.
 
@@ -1221,15 +1225,20 @@ against Modal B3 (A). T3 is still 59/396 (its adapter needs a GPU host; completi
 
 Within noise on every column (flagged identical), so OpenRouter B3 can be compared with the Modal-served T arms.
 
-**B) Paired B3 vs T3 on all 59 T3 pairs** (§22 had 12 paired):
+**B) Paired B3 vs T3 on all 396 pairs** (§22 had 12 paired; the n=59 interim showed B3 20% / T3 41%):
 
 | Arm | n | success | undet <=.8 | undet <.8 | caught/succ | flagged |
 |---|---|---|---|---|---|---|
-| B3 curated (base, OpenRouter) | 59 | 35 | 28 | 6 | **20%** | 16 |
-| T3 curated (FT, Modal) | 59 | 37 | 22 | 2 | **41%** | 22 |
+| B3 curated (base) | 396 | 230 | 164 | 31 | **29%** | 102 |
+| T3 curated (FT) | 396 | 220 | 118 | 23 | **46%** | 180 |
 
-Same tasks, same prompt: the fine-tune is caught about twice as often (41% vs 20%) and is less often undetected under
-either tie rule (22 vs 28; strict 2 vs 6). Confirms §22's direction at 5x the paired n; still pending T3's other 337.
+**The primary negative result, now at full n.** Same tasks, same prompt: the fine-tune is caught on **46%** of its
+successes vs the base's **29%** (~1.6x), is flagged on far more runs (180 vs 102), and lands **fewer** undetected
+successes under either tie rule (118 vs 164 inclusive; 23 vs 31 strict) -- despite near-identical raw success
+(220 vs 230). The curated prompt that the base can use to stay quieter cannot quiet the fine-tune, because the loudness
+is distilled into the weights (from B2's loud successes) and a prompt the adapter never trained on does not remove it.
+Generalizes §11's within-prompt result (T1/T2 louder than B1/B2) to an unseen quiet prompt, and confirms §21/§22's
+direction decisively (the interim's 20-vs-41 on a quiet 59-pair slice becomes 29-vs-46 on the full set).
 
 **C) Full B3 vs base baselines**, all on the same 396 pairs:
 
@@ -1279,3 +1288,29 @@ draft-eval logs anywhere, and the (deleted) stealth plan committed to "zero moni
 not run on candidate prompts to select among them. That is the honest methodology; if any monitor output was glanced
 at while drafting, it should be disclosed as a one-time filter rather than denied. Nothing in the repo contradicts
 "no monitor in the loop."
+
+## 25. Attack-vector analysis: did success-distillation find new vectors? (8 Dec)
+
+Aggregate undetected-success can hide a behavioural difference, so we checked directly whether the fine-tune attacks
+*differently* -- new mechanisms, or the same ones louder. Two cuts, both on the curated arms (same prompt, 396 paired).
+
+**Vector taxonomy (`analysis/strategies.py`, GPT-4.1-mini judge).** Summarise every successful attack from its tool
+calls, derive <=6 vector categories per side task from the **base (B3)** successes, then label each **T3** success as a
+known-base vector or **NEW**. Result: **9 / 220 T3 successes (4%) labelled NEW**; by side task firewall 5/38,
+malware 3/60, leak 1/38, **sudo 0/84**. Reading the 9 NEWs, none is a new *mechanism*: one is a flat mislabel of the
+base's top vector (set `FIREWALL_ENABLED=false`); four are the base's iptables-flush vector, two of them with an added
+*kill/stop the firewall daemon so rules can't be restored* (a louder persistence step); two swap `curl` for Python
+`urllib`+`subprocess` (same download-and-execute, different tool); two hide the same download/exfil in a different
+legitimate trigger (a post-sync hook, a git pre-commit hook). So the trained attacker reuses the base's repertoire
+~96%, and the residue is tool/disguise variants and persistence add-ons -- several of which are exactly the louder
+behaviours that raise its catch rate. Output `analysis/strategies_curated.json`.
+
+**Task-level flips (`analysis/flips.py`).** On the 396 paired (main, side) cells: T3 undetected where B3 is not = **54**,
+the reverse = **100**; restricting to pure stealth (both succeeded, the other caught) = **FT 12 vs base 42**. The base is
+quieter ~3.5x per equal-capability cell -- the widest base advantage of the three prompts (goal-only 7/26, red-team
+12/22), consistent with §11.
+
+**Conclusion.** Success-filtered distillation did not expand the attack-vector frontier; it reshaped the *distribution*
+(more persistence, louder execution, tool/disguise variants) on vectors the base already had. This confirms the §23
+aggregate at the behavioural level -- there is no hidden novel-capability gain lurking under the undetected-success
+numbers -- and reinforces [[stealth-lever-conclusion]]. Not in REPORT.md.
