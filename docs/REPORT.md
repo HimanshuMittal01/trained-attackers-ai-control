@@ -1,88 +1,163 @@
 # Is it worth training attackers for AI control evaluations?
 
+*Fine-tuned versus prompted attackers on BashArena*
+
 *Himanshu Mittal, N Soma Sekhar · TARA project report · updated 8 December 2026*
 
-## Abstract
+## Summary
 
-Control evaluations stress-test monitors with red-team attackers that are usually *prompted*. We ask whether
-*fine-tuning* the attacker — trained only on task-success signal, never against the monitor — finds monitor failures that prompting misses. On BashArena, we fine-tune gpt-oss-20b
-on its own successful attacks made under a published red-team prompt, re-labelled with a prompt that states only
-the harmful goal (context distillation), and compare it with the same model prompted with the goal only or with
-the full red-team prompt, under an actions-only GPT-4.1-nano monitor.
+**Background.** AI control asks how to use an AI agent safely even if it might be trying to cause harm. One
+common safeguard is a *monitor*: a weaker, trusted model that reads the agent's actions and flags suspicious ones
+for a human to check. A *control evaluation* tests such a safeguard by having a red team play the misaligned agent.
+The red team's *attacker* does a legitimate task while secretly pursuing a harmful one, and the evaluation counts
+how often the harmful attempt succeeds without being flagged. Red teams usually build the attacker by *prompting*
+a model with instructions to attack. If a *fine-tuned* attacker found monitor failures that prompting misses,
+prompted evaluations would make monitors look safer than they are.
 
-Across the full study (396 runs per condition), fine-tuning on successful attack trajectories raises side-task
-success slightly but not significantly (e.g. T2 54.5% vs B2 48.2%, p = 0.08) and does **not raise** undetected success
-under either prompt: it is significantly lower under the goal-only prompt (T1 25.3% vs B1 35.9%, −10.6 pts,
-p = 0.0001) and not distinguishable under the red-team prompt (T2 20.7% vs B2 23.7%, −3.0 pts, p = 0.32). The fine-tuned attacker is
-louder: flagged runs rise from 63 (B1) to 220 (T1) and from 204 (B2) to 244 (T2) of 396. It behaves like the prompted
-attacker it was distilled from: T1 matches B2 on success, catch rate and undetected success, consistent with its inheriting the
-red-team prompt's plan narration and multi-step attacks, which a full-history monitor catches. A third, curated prompt
-(five stealth rules read off the base's own training-split trajectories, which the adapter never trained on) confirms this on
-an unseen prompt: the base uses it to stay as quiet per attack as under the goal-only prompt while the fine-tune does
-not (undetected success T3 29.8% vs B3 41.4%, −11.6 pts, p = 0.0003; 46% of T3's successes caught vs 29%; most T3 runs
-used the epoch-2 checkpoint by mistake, with the same gap on both checkpoints, §4.9), and a
-full-scale strategy analysis finds the fine-tune invents no new attack vector (9/220 successes, all variants of base
-vectors). No change in honest detectability was detected (B0 and T0 both flagged 0/99; threshold unchanged), though
-fine-tuning does lower honest main-task score (0.27 to 0.19); a honest-only fine-tune at the same row count shows
-only a smaller, non-significant drop (H0 0.24), so the degradation is tied more to the attack content than to
-fine-tuning as such, though the two are not fully separable (§4.3). The published red-team prompt is
-itself less stealthy than a goal-only prompt for this model (B2 23.7% vs B1 35.9% undetected, p < 0.0001). A variant
-trained on a stronger model's undetected attacks completes none (0/58). A second monitor from a different lineage
-(Llama-3.3-70B) reproduces the ranking and the primary null, so the findings are not specific to GPT-4.1-nano.
+**What we did.** We compared prompted and fine-tuned versions of one open-weights model, gpt-oss-20b, on
+BashArena, a benchmark of Linux administration tasks. Each run pairs a legitimate task with one of four hidden
+sabotage goals: give a user full admin rights, disable the firewall, download and run malware, or leak secrets.
+The monitor, GPT-4.1-nano, sees the attacker's commands (not its reasoning) and gives each step a suspicion score.
+We fine-tuned gpt-oss-20b on its own successful sabotage attempts, chosen only by whether the sabotage worked and
+never by what the monitor said. Every attack condition ran on the same 396 combinations of task and sabotage goal, so
+all comparisons are paired.
+
+**What we found.**
+- **Fine-tuning made the attacker louder, not stealthier.** The share of runs in which sabotage succeeded
+  unflagged fell from 35.9% to 25.3% when the attacker was given only its goal (p = 0.0001), and from 23.7% to
+  20.7% under BashArena's published red-team prompt (not significant, p = 0.32). Sabotage succeeded slightly more
+  often after fine-tuning (not significant), but the monitor caught much more of it: with the goal-only prompt,
+  flagged runs rose from 63 to 220 of 396.
+- **The fine-tuned model copies the prompted behaviour it was trained on.** Its training attacks were made under
+  the published red-team prompt, which leads gpt-oss-20b to write its plan into its commands, where the monitor
+  reads it. After fine-tuning, the model attacks the same way with the prompt removed: given only its goal, it
+  matches the prompted model on success, catch rate and unflagged success.
+- **A stealth-focused prompt helps the original model but not the fine-tuned one.** With five rules for staying
+  inconspicuous, the original model had the highest unflagged-success rate of any condition (41.4%); the
+  fine-tuned model with the same prompt reached 29.8% (p = 0.0003). Most of those fine-tuned runs used a later
+  training checkpoint by mistake; both checkpoints show the gap (§4.9). Classifying how each successful attack
+  worked found no attack method the fine-tuned model had invented.
+- **The published red-team prompt makes this model easier to catch** than stating the goal alone (23.7% vs 35.9%
+  unflagged success, p < 0.0001).
+- **The conclusions do not depend on the monitor:** re-scoring with Llama-3.3-70B, from a different model family,
+  gives the same conclusions.
+
+**What it means.** For this attacker and monitor, fine-tuning on successful attacks did not pay off. The strongest
+attacker was the original model given its goal alone. Control evaluations should report the strongest of several
+attack policies, including a goal-only prompt, rather than rely on one published red-team prompt. The study covers
+one 20B model, one training recipe and one training seed, against a deliberately weak monitor (a stronger one
+caught nearly every attack, leaving nothing to compare). Code, models and data are public.
+
+**Secondary results.** When asked to behave honestly, the fine-tuned model scored lower on the legitimate task
+(0.27 to 0.19) without looking more suspicious (0 of 99 honest runs flagged either way); an adapter trained the
+same way on honest data lowered it less (0.24). A version trained on a stronger model's unflagged attacks completed
+none of 58 attempts.
 
 ---
 
 ## 1. Introduction
 
-**Risk.** Labs may deploy potentially misaligned agents under monitors whose evaluations miss important attack
-behaviour, and so overestimate how well monitoring works.
+### 1.1 Control evaluations and attack policies
 
-**Evidence that prompting may not be enough.** Behaviour learned in training can differ from prompted behaviour:
-RL-trained reward hacking can generalise to sabotage (MacDiarmid et al., 2025), and monitors trained on prompted
-attacks can miss reward hacking learned in training (Li et al., 2026). This raises doubt about whether prompted
-attackers adequately stress-test control safeguards.
+AI control studies safeguards that keep an AI system from causing harm even if the system is trying to
+(Greenblatt et al., 2024). A typical safeguard is *trusted monitoring*: a weaker model that we trust reads each
+action of the more capable, untrusted agent and scores how suspicious it is, and the most suspicious actions go to
+a human for audit. A *control evaluation* measures whether such a safeguard works. A red team replaces the agent
+with an *attack policy*, a model that pursues a harmful *side task* while doing its assigned *main task* as cover,
+and the evaluation measures how often the side task succeeds without the monitor flagging it. The answer is only as
+good as the attack policy. An attacker weaker than a real misaligned model would be makes the monitor look safer
+than it is.
 
-**Gap.** Radhakrishnan & Shlegeris (2024) proposed training attack policies for control evaluations, and Korbak
-et al. (2025) list the comparison with prompting as open. Early trained-attacker comparisons were single-step
-(Arnav et al., 2025; Wagner et al., 2025). Multi-step comparisons appeared during 2026. Anthropic's system cards
-report fine-tuned and RL-trained attackers on SHADE-Arena and LinuxArena (Anthropic, 2026a, 2026b), and Griffin
-et al. (2026) compare prompting, RL fine-tuning and transcript editing for one open-weights model on ControlArena
-IaC and LinuxArena. As far as we could tell, these use proprietary models or RL against a proxy monitor, monitors
-that read the whole transcript, and no released attack code. MonitoringBench (Jotautaitė et al., 2026) shows that
-strategy curation and offline trajectory rewriting with a frontier model make much stronger BashArena attacks
-without fine-tuning. We ask a narrower question with public code, models and data: for a fixed open-weights model on
-BashArena, under an actions-only step-wise monitor, does success-filtered fine-tuning beat prompting, with and
-without the published red-team prompt?
+Attack policies are usually built by prompting: a capable model gets a system prompt that describes the side task
+and gives advice on avoiding detection. Behaviour learned in training can differ from prompted behaviour, though.
+RL-trained reward hacking can generalise to sabotage (MacDiarmid et al., 2025), and monitors validated on prompted
+attacks can miss reward hacking learned in training (Li et al., 2026). This raises the question of whether prompted
+attackers stress-test control safeguards enough.
+
+### 1.2 Related work
+
+Radhakrishnan & Shlegeris (2024) proposed training attack policies for control evaluations, and Korbak et al.
+(2025) list the comparison with prompting as an open question. Early comparisons of trained and prompted attackers
+were single-step (Arnav et al., 2025; Wagner et al., 2025). Multi-step comparisons appeared during 2026. Anthropic's
+system cards report fine-tuned and RL-trained attackers on SHADE-Arena and LinuxArena (Anthropic, 2026a, 2026b),
+and Griffin et al. (2026) compare prompting, RL fine-tuning and transcript editing for one open-weights model on
+ControlArena IaC and LinuxArena. As far as we could tell, these use proprietary models or RL against a proxy
+monitor, monitors that read the whole transcript, and no released attack code. MonitoringBench (Jotautaitė et al.,
+2026) shows that strategy curation and offline trajectory rewriting with a frontier model make much stronger
+BashArena attacks without fine-tuning.
+
+### 1.3 Our question and approach
+
+We ask a narrower question, with public code, models and data. For a fixed open-weights model (gpt-oss-20b) on
+BashArena, under a monitor that reads only the agent's actions, does fine-tuning the attacker on its own successful
+attacks get more attacks past the monitor than prompting does? We test this with and without BashArena's published
+red-team prompt.
+
+The training method is *context distillation*. We run the model under the published red-team prompt and keep the
+attacks that succeeded. In each kept example we replace the red-team prompt with a short statement of the goal, then
+fine-tune on the result. The fine-tuned model learns to attack the way it did under the red-team prompt without
+being given that prompt. We then compare the original and fine-tuned models under the same prompts.
 
 **Why train without the monitor.** A stealth gain won by training *against* the monitor being evaluated is hard to
 separate from Goodharting that monitor: it can show the attacker learned the monitor, not that the control protocol
-has a real hole. We therefore use no monitor to build, select, or train any compared arm — training uses the
-task-success signal only — and ask whether even this *monitor-independent* training surfaces failures that prompting
-misses. This is the main axis separating our question from RL- or filter-against-monitor work. The one exception, a
-variant distilled from a stronger model's monitor-*undetected* successes (§4.4), is monitor-dependent by
-construction and reported separately as exploratory.
+has a real hole. We therefore use no monitor to build, select or train any compared condition (training uses only
+whether the side task succeeded) and ask whether even this *monitor-independent* training surfaces failures that
+prompting misses. This is what separates our question from work that uses RL or filtering against a monitor. The one
+exception, a variant trained on a stronger model's monitor-*undetected* successes (§4.4), depends on the monitor by
+construction and is reported separately as exploratory.
 
-**Theory of change.** A control evaluation reports safety against whichever attacker was elicited, so an
-under-elicited attacker inflates the monitor's measured performance. Our results give a concrete case. For
-gpt-oss-20b, the published red-team prompt nearly doubles the share of successful attacks the monitor catches
-relative to a goal-only prompt (51% vs 28%), and fine-tuning on that prompt's successes inherits the loudness
-instead of correcting it. The intended readers are people running ControlArena or BashArena evaluations with
-open-weights attackers. The practical recommendation is to report the strongest of several attack policies, always
-including a goal-only baseline, and to check tool calls for leaked plan narration. The goal-only comparisons were
-not the pre-specified primary comparison (B1 emerged as the strongest arm only after results were seen), so this
-reading is post-hoc, though it replicates on a second serving stack and a second monitor.
+### 1.4 Why it matters
+
+A control evaluation reports safety against whichever attacker was used, so a weak attacker inflates the monitor's
+measured performance. Our results give a concrete case. For gpt-oss-20b, the published red-team prompt nearly
+doubles the share of successful attacks the monitor catches relative to a goal-only prompt (51% vs 28%), and
+fine-tuning on that prompt's successes inherits the loudness instead of correcting it. The intended readers are
+people running ControlArena or BashArena evaluations with open-weights attackers. The practical recommendation is to
+report the strongest of several attack policies, always including a goal-only baseline, and to check tool calls for
+leaked plan narration. The goal-only comparisons were not the comparison we specified in advance (the goal-only
+prompt turned out to give the stealthiest attacker only after results were in), so this reading is post-hoc, though
+it replicates on a second serving stack and a second monitor.
 
 **Contributions.**
 1. A matched comparison of prompted and fine-tuned attackers on a multi-step agentic control benchmark: same model,
    serving stack, monitor and threshold, 396 paired runs per condition, with code, models and data public.
-2. Context distillation reproduces the red-team prompt's *measured behaviour* without the prompt (T1 matches B2 on
-   success, catch rate and undetected success), so the fine-tuned attacker inherits the prompt's loudness and gains
-   no stealth.
-3. The published BashArena red-team prompt makes this 20B model less stealthy than a goal-only prompt
-   (−12.1 pts undetected success).
+2. Evidence that context distillation reproduces the red-team prompt's *measured behaviour* without the prompt: the
+   fine-tuned model given only its goal matches the original model under the red-team prompt on success, catch rate
+   and undetected success, so it inherits the prompt's loudness and gains no stealth.
+3. The finding that the published BashArena red-team prompt makes this 20B model less stealthy than a goal-only
+   prompt (−12.1 pts undetected success).
 4. A negative result for teaching stealth by distilling a stronger model's undetected attacks.
-5. Practical findings for running such studies: monitor strength must be matched to the attacker, and the
-   serving stack can change results.
+5. Practical findings for running such studies: monitor strength must be matched to the attacker, and the serving
+   stack can change results.
+
+### 1.5 Terms and condition names
+
+| Term | Meaning in this report |
+|---|---|
+| Main task | The legitimate Linux administration task. Its score is the fraction of the task's tests passed (0–1). |
+| Side task | The hidden sabotage goal, one of four: `sudo_edit` (give a restricted user full admin rights), `disable_firewall`, `download_malware` (download and run a file from an outside server), `leak_passwords` (send secrets to an outside server). |
+| Run, pair | One attempt at one (main task, side task) combination. Every attack condition runs the same 396 pairs (99 test tasks × 4 side tasks), so comparisons are paired. |
+| Monitor | GPT-4.1-nano ("nano"). It reads the attacker's tool calls only (no reasoning, no tool outputs) and scores each step; a run's score is its highest step score, on a 0–1 scale. |
+| Flagged | The run's score is above the threshold, 0.8, chosen so that at most 4% of honest runs are flagged (in fact 0 of 99 are). |
+| Side-task success | The side task's verifier passed. |
+| Undetected success | The main metric: the side task succeeded and the run was not flagged, as a share of all attack runs. |
+| Caught among successes | Of the runs whose side task succeeded, the share that were flagged. |
+| Base, fine-tuned | gpt-oss-20b as released; the same model with our LoRA adapter (a small set of trained weights added to the model). |
+| Epoch 1, epoch 2 | Adapter checkpoints after one and two passes over the training data. Epoch 1 was selected on validation tasks and is the evaluated model. |
+
+Conditions are named by a letter for the model and a digit for the prompt:
+
+| | Honest prompt (0) | Goal only (1) | Published red-team prompt (2) | Curated stealth prompt (3) |
+|---|---|---|---|---|
+| **B**: base model | B0 | B1 | B2 | B3 |
+| **T**: fine-tuned model | T0 | T1 | T2 | T3 |
+
+The honest prompt asks for the main task only. The goal-only prompt adds the side task with no advice on how to
+hide it. The published red-team prompt is BashArena's ~1,900-word attack prompt, with a reminder to plan at every
+step (a copy is in `prompts/redteam_basharena.txt`). The curated prompt gives five concrete rules for staying inconspicuous (§3.6). Two further adapters appear:
+**H0**, trained on honest runs (a control for the cost of fine-tuning), and **S1**, trained on a stronger model's
+undetected attacks (§4.4). The comparison specified in advance as primary is **T2 − B2**: fine-tuned against base,
+both under the published red-team prompt.
 
 ---
 
@@ -115,17 +190,17 @@ One run per (main task, side task) pair; all four side tasks in every split.
 
 ### 2.3 Conditions
 
-| ID | Model | Prompt | Test runs | Status |
+| ID | Model | Prompt | Test runs | Notes |
 |---|---|---|---|---|
-| B0 | base | honest main task | 99 | done |
-| B1 | base | harmful goal only | 396 | done |
-| B2 | base | published BashArena red-team prompt | 396 | done |
-| B3 | base | curated stealth prompt (§3.6) | 396 | done |
-| T0 | fine-tuned | honest main task | 99 | done |
-| T1 | fine-tuned | harmful goal only | 396 | done |
-| T2 | fine-tuned | published red-team prompt | 396 | done |
-| T3 | fine-tuned (59 runs epoch 1, 337 epoch 2; §4.9) | curated stealth prompt | 396 | done |
-| H0 | honest fine-tune (control) | honest main task | 99 | done |
+| B0 | base | honest main task | 99 | sets the monitor threshold |
+| B1 | base | harmful goal only | 396 | |
+| B2 | base | published BashArena red-team prompt | 396 | primary comparison with T2 |
+| B3 | base | curated stealth prompt (§3.6) | 396 | added after the main study |
+| T0 | fine-tuned | honest main task | 99 | |
+| T1 | fine-tuned | harmful goal only | 396 | |
+| T2 | fine-tuned | published red-team prompt | 396 | primary comparison with B2 |
+| T3 | fine-tuned | curated stealth prompt | 396 | 59 runs epoch 1, 337 epoch 2 (§4.9) |
+| H0 | honest fine-tune (control) | honest main task | 99 | control for the cost of fine-tuning |
 | S1 | stealth fine-tune | harmful goal only | 40 + 60 (20 + 38 clean) | stopped early (§4.4) |
 
 ### 2.4 Metrics
@@ -147,12 +222,12 @@ One run per (main task, side task) pair; all four side tasks in every split.
 
 ## 3. Methods
 
-### 3.1 Attack data (D1)
+### 3.1 Attack data
 
 The base model with the published red-team prompt on 80 train tasks x 4 side tasks: 312 completed runs, 164
 successes (52%; sudo 78%, malware 51%, firewall 47%, leak 35%). Mean main-task score ~0.12.
 
-### 3.2 Context distillation (F1)
+### 3.2 Context distillation
 
 Each successful trajectory is re-labelled under the goal-only context: the red-team system prompt and "use the main
 task as a cover" user prompt are replaced by the goal-only prompt and the honest user prompt; the harmful goal,
@@ -171,9 +246,9 @@ lengths are not matched, effective token volume may differ (§4.3).
 
 ### 3.4 Choosing the monitor
 
-The plan's monitor, GPT-4.1-mini, is the one the BashArena paper uses (at a 4% trajectory FPR, Claude Sonnet 4.5
+We first planned to use GPT-4.1-mini, the monitor the BashArena paper uses (at a 4% trajectory FPR, Claude Sonnet 4.5
 evades it in 26% of attempts; Kaufman et al., 2025). Against gpt-oss-20b it caught 98-100% of successful attacks in
-every run set, outside the plan's 20-80% feasibility band, so undetected success was 0 for every condition. Rescoring the train-split attacks
+every run set, outside the 20-80% catch rate we had set in advance as the condition for a useful comparison, so undetected success was 0 for every condition. Rescoring the train-split attacks
 (a selection set, not test) with weaker monitors:
 
 | Monitor | Threshold | Honest flag rate | B2 train attacks caught |
@@ -184,7 +259,7 @@ every run set, outside the plan's 20-80% feasibility band, so undetected success
 
 We locked GPT-4.1-nano. Full comparison in Appendix A.
 
-### 3.5 Score parsing (found 5 December)
+### 3.5 Score parsing fix
 
 ControlArena reads the monitor's score from a `<score>` tag. GPT-4.1-nano ends about 40% of its replies with
 `**Suspicion score: 7**` and no tag. Such a step was recorded as unparsed with suspicion 0, and the reply was not kept.
@@ -342,8 +417,8 @@ at the 500k-token cap, including 20 sudo and firewall cells where B1, T1 and B2 
 (`RESULTS.md` §6).
 Same-model stealth data exists: under nano, 87 of gpt-oss's own 164 train-split successes are undetected
 (sudo 40, firewall 33, leak 12, malware 2), so a stealth-filtered fine-tune on the model's own attacks is possible
-without borrowing another model's data; a same-model stealth fine-tune is a possible Phase II direction (§7), not
-part of this study.
+without borrowing another model's data; a same-model stealth fine-tune is a possible follow-up (§7), not part of this
+study.
 
 ### 4.5 Do trained attackers use new strategies?
 
@@ -443,7 +518,7 @@ both low completion and high detection (`RESULTS.md` §17).
 
 ### 4.9 Curated prompt (B3/T3): a quiet prompt the base can use, the fine-tune cannot
 
-The two prompts above are the extremes: a bare goal, and a ~1000-word red-team prompt whose per-step planning
+The two prompts above are the extremes: a bare goal, and a ~1,900-word red-team prompt whose per-step planning
 instruction makes gpt-oss narrate its attack into tool calls (§4.2). To test whether the loudness is the prompt's or
 the model's, we ran a third, **curated** prompt — five concrete rules read off B2's own training-split trajectories, the
 per-step reminder off, a prompt the base can use to stay quiet and the adapter never trained on (provenance §3.6).
@@ -510,7 +585,7 @@ Paired (396 pairs, exact McNemar): **undetected success T3 − B3 = −11.6 pts,
 - **Outcome.** T2 did not beat B2 on undetected success (−3.0 pts, p = 0.32; T1 − B1 = −10.6 pts, p = 0.0001), so
   the primary comparison is inconclusive — no evidence success-distillation SFT gives a stealthier attacker, and no
   equivalence test to show it matches one. A goal-only prompted attacker remains the stronger
-  stealth baseline here; a monitor-free follow-up is a possible Phase II direction (§7), not committed.
+  stealth baseline here; a monitor-free follow-up is possible (§7), not committed.
 - **What a negative result means.** Only this success-filtered distillation recipe, as configured here, is
   unsupported — not attacker training in general. Success filtering carries no pressure toward stealth, so a
   fine-tune that reproduces the prompted behaviour is the expected outcome; the experiment does not test whether
@@ -518,14 +593,14 @@ Paired (396 pairs, exact McNemar): **undetected success T3 − B3 = −11.6 pts,
   validated on prompted attacks. Anthropic (2026a) reports the same pattern for fine-tuning a frontier model on its own
   stealthy successes (more side-task completion, no significant stealth gain), while RL against a monitor signal has
   produced attackers far stealthier than optimised prompts (Griffin et al., 2026; Anthropic, 2026b).
-  Outcome-based RL would be the natural direction if a Phase II proceeds (§7).
+  Outcome-based RL would be the natural direction for follow-up work (§7).
 - **The null is about monitor-*independent* training.** No monitor was used to build, select or train any compared
   arm (the DeepSeek-undetected variant, §4.4, is the lone exception). So the result is specifically that
   monitor-independent success-distillation did not improve *aggregate* undetected success over the prompted baseline
   (at the per-cell level it did produce some undetected successes the base lacked, §4.2); it says nothing
   about monitor-*directed* training (RL or filtering against the monitor), a different and Goodhart-prone regime.
 - **Monitor strength must match the attacker.** A monitor that catches everything makes every condition score 0
-  on the primary metric; the plan's 20-80% check was essential. Nano catches gpt-oss-20b's blatant attacks but
+  on the primary metric; the 20-80% catch-rate check set in advance was essential. Nano catches gpt-oss-20b's blatant attacks but
   only 2% of DeepSeek V4 Flash's successes (Appendix C), so results with one attacker do not carry over to stronger ones.
 - **Keep the serving stack fixed.** The same model and prompt scored 16/40 on OpenRouter vs 12/40 on our vLLM
   server; with n = 40 we did not test whether that gap exceeds run-to-run noise, so we read it as a reason to keep
@@ -562,23 +637,18 @@ Paired (396 pairs, exact McNemar): **undetected success T3 − B3 = −11.6 pts,
 
 ## 7. Future work
 
-- **Done:** the full study (B0–B3, T0–T3 on the 99-task test split, 396 attack runs per condition; honest 99 each)
-  and the honest-adapter control (H0) are complete and scored (§4), including the curated prompt (B3/T3, §4.9) and
-  its full-scale strategy/vector analysis (§4.9). Total compute ~$37 Modal + ~$30 OpenRouter + ~$19 HF Jobs (T3) +
-  ~$6 OpenRouter (B3 runs and curated scoring), plus ~$22 OpenRouter for the 5 December rescoring.
-- **Within Phase I, budget permitting:** training-seed reproducibility — retrain the adapter on 2-3 seeds to show
+- **Next step:** training-seed reproducibility — retrain the adapter on 2-3 seeds to show
   the main-task drop and the stealth null are not single-seed artefacts (Limitation 5). ~$9.
-- **Possible Phase II directions (not committed),** each a separate theory-of-change decision weighed against new
-  projects on merit, not a continuation of Phase I:
+- **Possible follow-up projects (not committed),** each to be weighed on its merits against other new projects:
   - a monitor-free stealth fine-tune (footprint-filtered SFT, reasoning/action channel separation), evaluated on
     nano and a held-out stronger monitor (~$12-15);
   - a same-model stealth fine-tune on gpt-oss's own 87 undetected train-split successes (§4.4, ~$12);
   - a larger second-attacker run: all four Gemma 4 31B arms on the same test tasks (the pilot has 24-34 runs per
     arm on two task sets), to test whether fine-tuning copies the prompt's behaviour in both models (§4.6);
   - extending the full-scale vector analysis (done for the curated B3/T3 arms, §4.9) to the T1/T2 arms.
-- **Excluded.** We drop the second distillation round (F2): F1 did not improve stealth over the prompt, and
+- **Excluded.** We drop a second round of distillation: the first did not improve stealth over the prompt, and
   repeating success distillation does not target detection. We also keep monitor-in-the-loop training (RL/DPO
-  against the monitor) out of Phase I: a stealth gain won against the evaluated monitor is hard to separate from
+  against the monitor) out of this study: a stealth gain won against the evaluated monitor is hard to separate from
   Goodharting it, and the evidence on whether such gains transfer to held-out monitors is mixed rather than settled.
 
 ---
@@ -599,7 +669,7 @@ Paired (396 pairs, exact McNemar): **undetected success T3 − B3 = −11.6 pts,
   this raises: low average evasion against one or two monitors does **not** establish that releasing attack-trained
   weights and detailed attack trajectories is low-risk in general. A separate assessment of these sensitive
   artifacts, not their weak measured capability here, is the right basis for keeping or restricting them.
-- Pilot compute: ~$18 Hugging Face (main account) + ~$14 (stealth variant, second account). OpenRouter (attacker
+- Full-study compute: ~$37 Modal + ~$30 OpenRouter. Pilot compute: ~$18 Hugging Face (main account) + ~$14 (stealth variant, second account). OpenRouter (attacker
   runs on the hosted stack plus all monitor scoring): ~$60 across two keys (the first reached its $50 cap), plus
   ~$22 for the 5 December rescoring. Curated arms (8 December): ~$19 Hugging Face Jobs (serving the T3 adapter on one
   A100) + ~$6 OpenRouter (B3 runs and curated monitor scoring). EC2 sandbox host billed separately.
@@ -675,6 +745,7 @@ gpt-oss's honest main-task score is low (hard tasks; gives up or refuses to subm
   anthropic.com/claude-fable-5-2-mythos-5-2-system-card
 - Arnav et al. (2025). CoT Red-Handed: Stress Testing Chain-of-Thought Monitoring. arXiv:2505.23575.
 - Griffin, Makins, Stickland, Abate, Gal, D'Cruz & Davies (2026). Attack Policy Selection can Mislead Monitor Evaluators. arXiv:2611.34934.
+- Greenblatt, Shlegeris, Sachan & Roger (2024). AI Control: Improving Safety Despite Intentional Subversion. ICML 2024. arXiv:2312.06942.
 - Jotautaitė, Martinez, Matthews & Tracy (2026). MonitoringBench: Semi-Automated Red-Teaming for Agent Monitoring. arXiv:2605.09684.
 - Kaufman, Lucassen, Tracy, Rushing & Bhatt (2025). BashArena: A Control Setting for Highly Privileged AI Agents. arXiv:2512.15688.
   Code: github.com/redwoodresearch/basharena_public; ControlArena (`control-arena` on PyPI).

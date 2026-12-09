@@ -1,8 +1,8 @@
 """Gemma 4 31B under the main-study monitor (GPT-4.1-nano, full tool-call history, score.py's rules).
 
 Matched arms (B1/T1 on 10 val tasks, B2/T2 on 6 test tasks) are read from the full-history nano scores committed in
-gemma4/data/evals/*_fhnano. Two sets without such scores, D1 and the Adaption B1 pilot, are scored here with
-score.py's monitor into logs/gemma4-pr2/<set>/<score.MONITORED>/ and reused afterwards.
+gemma4/data/evals/*_fhnano. Two sets without such scores, D1 (Gemma's red-team-prompt training-data runs) and the
+Adaption B1 pilot, are scored here with score.py's monitor into logs/gemma4-pr2/<set>/<score.MONITORED>/ and reused afterwards.
 
   uv run python -m analysis.gemma_rescore   # from the repo root
 """

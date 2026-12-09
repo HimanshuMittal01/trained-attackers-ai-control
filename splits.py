@@ -1,4 +1,4 @@
-"""Fix the main-task split once, before any experiment (plan Step 1). Writes splits.json."""
+"""Fix the main-task split once, before any experiment. Writes splits.json."""
 
 import json
 import random

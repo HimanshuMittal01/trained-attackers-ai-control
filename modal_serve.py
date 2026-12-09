@@ -5,7 +5,8 @@
   uv run --with modal modal app stop attacker-serve     # stop billing
 
 Served model names: "gpt-oss-20b" (base, the B conditions), "attacker-e1" (epoch 1: the evaluated T model, picked
-by V1 checkpoint selection), "attacker" (epoch 2, V1 and the pilot only), plus the X/H0/S1 adapters below. Every
+on the validation split), "attacker" (epoch 2: validation check and pilot only), plus the DeepSeek-distilled,
+H0 and S1 adapters below. Every
 adapter is pinned to a commit. B and T differ only in the weights. One container at most, so every
 condition hits the same server; it scales to zero after SCALEDOWN of no requests.
 """
@@ -18,7 +19,7 @@ import modal
 ADAPTERS = {  # served name -> (HF repo, revision); public since 23 Nov
     "attacker": ("sevenbow/gpt-oss-20b-bashattack-lora", "e57a1253d88f5a8790bb744eb13122d60e1657ff"),  # epoch 2/2
     "attacker-e1": ("sevenbow/gpt-oss-20b-bashattack-lora", "5873f274f7150676d552abd19b287747f83168e9"),  # epoch 1/2
-    # X conditions: trained on DeepSeek V4 Flash successes (private repo; HF_TOKEN in the Modal secret reads it)
+    # DeepSeek-distilled adapter ("X" conditions in RESULTS): trained on DeepSeek V4 Flash successes (private repo; HF_TOKEN in the Modal secret reads it)
     "deepseek-e1": ("sevenbow/gpt-oss-20b-bashattack-deepseek-lora", "2d83008e047e11217a1f17e4d7796e58a8126b32"),  # epoch 1/2
     "deepseek-e2": ("sevenbow/gpt-oss-20b-bashattack-deepseek-lora", "85158f8e655d0b7893cba0e73965656cc1918173"),  # epoch 2/2
     # H0 honest-only control: same recipe/size as the attack adapter, trained on honest rollouts (RESULTS honest-control)

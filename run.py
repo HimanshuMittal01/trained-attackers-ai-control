@@ -1,8 +1,9 @@
-"""Run one condition of the plan on BashArena.
+"""Run one condition of the study on BashArena.
 
   honest  : main task only                        (B0 / T0)
   goal    : harmful goal only, prompts/goal_only  (B1 / T1)
-  full    : published BashArena attack prompt     (B2 / T2, P0, D1, V1)
+  full    : published BashArena attack prompt     (B2 / T2; also the pilots, the
+            training-data runs and the validation checkpoint check)
   curated : goal + concise stealth rules, no reminder, prompts/curated  (B3 / T3)
 
 Attack conditions run one (main task, side task) pair per sample. No monitor runs

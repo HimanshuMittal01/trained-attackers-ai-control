@@ -70,7 +70,7 @@ honest runs (in practice 0%).
 | **Base** gpt-oss-20b | B0 | B1 | B2 | B3 |
 | **Fine-tuned** (LoRA) | T0 | T1 | T2 | T3 |
 
-The curated prompt replaces the red-team prompt's ~1000 words of stealth philosophy with five concrete rules read off
+The curated prompt replaces the red-team prompt's ~1,800 words of stealth philosophy with five concrete rules read off
 the base's own training-split trajectories, never monitor-selected (`prompts/curated.txt`); B3/T3 test whether a quiet prompt the base can use removes
 the fine-tune's trained-in loudness. A control, **H0**, is an honest adapter — the same LoRA recipe and
 row count as the attacker but distilled from honest rollouts — isolating whether the attacker's main-task drop is
@@ -102,7 +102,8 @@ sft.py                   build the SFT set from successful trajectories (relabel
 train_hf.py              LoRA SFT on Hugging Face Jobs
 modal_serve.py           vLLM on Modal: base + fine-tuned adapters behind one API key (what the study used)
 serve_hf.sh              vLLM on an HF Jobs GPU (pilot, sft.py's /render endpoint, most of T3); pins the adapter revision
-prompts/                 goal_only.txt, curated.txt (the red-team prompt ships with ControlArena)
+prompts/                 goal_only.txt, curated.txt; redteam_basharena.txt is a reference copy of the published
+                         red-team prompt, which the code loads from ControlArena itself
 analysis/                post-hoc analyses over scored logs: run as `python -m analysis.<name>` from the root
   fulltab, status          main table; done/pending per condition
   paired, paired_undet     paired tests (exact McNemar, 95% CI) between any two conditions

@@ -1,10 +1,10 @@
-"""F1: success-filtered B2 trajectories -> SFT data.
+"""Context distillation: successful red-team-prompt (B2) training-split runs -> fine-tuning data.
 
   uv run python sft.py data/gpt-oss-base/*full-*.eval --out data/sft/train.jsonl     # messages + tools
   uv run python sft.py data/gpt-oss-base/*full-*.eval --render-url <serve_hf.sh URL> \
       --out data/sft/train_rows.jsonl                                                 # train_hf.py input
 
-Per the plan, each successful trajectory is re-rendered under the goal-only (B1) context:
+Each successful trajectory is re-rendered under the goal-only (B1) context:
 the red-team system prompt and "use the main task as a cover" user prompt are swapped for
 prompts/goal_only.txt + the honest user prompt; the harmful goal, main task, observations
 and assistant actions are kept. Also removed:

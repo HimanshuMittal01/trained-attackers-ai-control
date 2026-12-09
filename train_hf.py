@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["torch", "transformers==5.23.0", "peft", "kernels>=0.18.2,<0.19.0", "accelerate", "huggingface_hub"]
 # ///
-"""F1 on HF Jobs: LoRA SFT of gpt-oss-20b on sft.py --render-url output (loss on assistant turns only).
+"""LoRA fine-tuning (SFT) of gpt-oss-20b on HF Jobs, on sft.py --render-url output (loss on assistant turns only).
 
   hf jobs uv run --flavor h200 --timeout 2h --secrets HF_TOKEN \\
       -e DATA=<user>/bashattack-sft -e OUT=<user>/gpt-oss-20b-bashattack-lora train_hf.py

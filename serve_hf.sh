@@ -5,7 +5,7 @@
 #   ADAPTER=<user>/<repo> REVISION=<commit> picks the adapter; ADAPTER= (empty) serves the base only
 #   (e.g. for sft.py rendering).
 # REVISION matters: the adapter repo's main branch holds the epoch-2 weights, and vLLM's --lora-modules
-# cannot pin a revision, so the job downloads the pinned one first. (Before 9 Dec this script served main,
+# cannot pin a revision, so the job downloads the pinned one first. (Before 8 Dec this script served main,
 # so the HF half of T3 ran epoch 2: RESULTS 23.)
 # The job runs (and bills) as whoever HF_TOKEN belongs to, and gets HF_TOKEN as its secret unless
 # SECRETS_FILE (HF_TOKEN=...) is set: e.g. a scoped token that can read ADAPTER when the job runs
