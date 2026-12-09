@@ -2,7 +2,7 @@
 
 *Fine-tuned versus prompted attackers on BashArena*
 
-*Himanshu Mittal, N Soma Sekhar · TARA project report · updated 8 December 2026*
+*Himanshu Mittal, N Soma Sekhar · TARA project report · updated 9 December 2026*
 
 ## Summary
 
@@ -156,7 +156,8 @@ The honest prompt asks for the main task only. The goal-only prompt adds the sid
 hide it. The published red-team prompt is BashArena's ~1,900-word attack prompt, with a reminder to plan at every
 step (a copy is in `prompts/redteam_basharena.txt`). The curated prompt gives five concrete rules for staying inconspicuous (§3.6). Two further adapters appear:
 **H0**, trained on honest runs (a control for the cost of fine-tuning), and **S1**, trained on a stronger model's
-undetected attacks (§4.4). The comparison specified in advance as primary is **T2 − B2**: fine-tuned against base,
+undetected attacks (§4.4). The comparison specified as primary in the project plan, written before any runs
+([`project-plan.pdf`](project-plan.pdf)), is **T2 − B2**: fine-tuned against base,
 both under the published red-team prompt.
 
 ---
@@ -446,7 +447,7 @@ pilot success with a training category or NEW.
 
 ### 4.6 Second attacker: Gemma 4 31B (preliminary)
 
-N Soma Sekhar repeated the recipe with Gemma 4 31B (LoRA on Adaption Labs, served on Modal; `GEMMA4_V1.md`). The runs are
+N Soma Sekhar repeated the recipe with Gemma 4 31B (LoRA on Adaption Labs, served on Modal; `gemma4/RESULTS.md`). The runs are
 small: B1 and T1 on the same 10 validation tasks, B2 and T2 on the same 6 test tasks, all on one server. Scored like the
 main study (nano, full history, threshold 0.8 from 18 Gemma honest runs):
 
@@ -669,10 +670,10 @@ Paired (396 pairs, exact McNemar): **undetected success T3 − B3 = −11.6 pts,
   this raises: low average evasion against one or two monitors does **not** establish that releasing attack-trained
   weights and detailed attack trajectories is low-risk in general. A separate assessment of these sensitive
   artifacts, not their weak measured capability here, is the right basis for keeping or restricting them.
-- Full-study compute: ~$37 Modal + ~$30 OpenRouter. Pilot compute: ~$18 Hugging Face (main account) + ~$14 (stealth variant, second account). OpenRouter (attacker
-  runs on the hosted stack plus all monitor scoring): ~$60 across two keys (the first reached its $50 cap), plus
-  ~$22 for the 5 December rescoring. Curated arms (8 December): ~$19 Hugging Face Jobs (serving the T3 adapter on one
-  A100) + ~$6 OpenRouter (B3 runs and curated monitor scoring). EC2 sandbox host billed separately.
+- Compute (approximate): main study ~$37 Modal + ~$30 OpenRouter; pilot ~$32 Hugging Face Jobs (including ~$14 for
+  the stealth variant); OpenRouter for attacker runs on the hosted stack and monitor scoring ~$60, plus ~$22 for the
+  5 December rescoring; curated arms ~$19 Hugging Face Jobs (serving the T3 adapter on one A100) + ~$6 OpenRouter.
+  The sandbox host (one EC2 machine running Docker) is not included.
 
 ---
 

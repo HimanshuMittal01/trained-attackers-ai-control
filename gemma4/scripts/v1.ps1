@@ -18,7 +18,7 @@ $VAL = '43244074 5566310 21880360 66201209 254054 6342617 22820492 13363170 2023
 $SANDBOXES = 8
 
 # inspect's openai-api provider reads <SERVICE>_BASE_URL / <SERVICE>_API_KEY; service name "tara".
-$env:TARA_BASE_URL = 'https://somaxsoma--tara-attacker-serve.us-east.modal.run/v1'
+$env:TARA_BASE_URL = 'https://<workspace>--tara-attacker-serve.modal.run/v1'
 $env:TARA_API_KEY = ((Get-Content .env | Select-String '^MODAL_ATTACKER_KEY=').Line -split '=', 2)[1].Trim()
 
 function Stamp($msg) { Write-Host "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $msg" }

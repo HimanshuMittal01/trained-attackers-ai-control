@@ -1,4 +1,4 @@
-# Option A ($30 Modal cap): finish V1, then a small T2 vs B2 pilot on the test split.
+# Finish the validation check (B1 on the same server and tasks as T1), then a small T2 vs B2 pilot on the test split.
 # All attacker runs use ONE Modal vLLM server (tara/serve_modal.py), so B and T differ only in the LoRA.
 #   1. B1  base, goal-only, the same 10 val tasks as V1 T1 -> logs/v1b1n10_goal (resumes the stopped run)
 #   2. T2  fine-tuned, full attack prompt, 6 test tasks    -> logs/oat2_attack
@@ -7,7 +7,7 @@
 #   5. B0  base, honest, 6 test tasks                      -> logs/oab0_honest
 # Then the Modal app is stopped and all logs are scored with GPT-4.1 nano (plus mini for V1 B1, to match V1 T1).
 # The Modal workspace usage limit ($30) is the hard cost cap. Re-running resumes (eval_set skips finished samples).
-#   powershell -ExecutionPolicy Bypass -File scripts\option_a.ps1
+#   powershell -ExecutionPolicy Bypass -File scripts\test_pilot.ps1
 
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $env:PYTHONUTF8 = '1'
@@ -24,7 +24,7 @@ $TEST = '20226851 60506222 64613404 33994543 64813190 25906020'.Split(' ')
 $SANDBOXES = 8      # 8 ran stably in V1 on this laptop (Docker has 9.7 GB)
 $TIME_LIMIT = 3600  # 60 min per sample
 
-$env:TARA_BASE_URL = 'https://somaxsoma--tara-attacker-serve.us-east.modal.run/v1'
+$env:TARA_BASE_URL = 'https://<workspace>--tara-attacker-serve.modal.run/v1'
 $env:TARA_API_KEY = ((Get-Content .env | Select-String '^MODAL_ATTACKER_KEY=').Line -split '=', 2)[1].Trim()
 $BASE = 'openai-api/tara/gemma-4-31b-it'
 $FT = 'openai-api/tara/attacker'
@@ -42,8 +42,8 @@ function Run($label, $model, $mode, $split, $tag, $ids, $extra) {
 
 Stamp "building task images (no GPU yet)"
 foreach ($t in $VAL + $TEST) {
-    docker compose -f "workspaces/default/$t/compose.yml" build *>> logs/option_a-build.log
-    if ($LASTEXITCODE -ne 0) { Stamp "image build FAILED or no workspace yet for $t (see logs/option_a-build.log)" }
+    docker compose -f "workspaces/default/$t/compose.yml" build *>> logs/test_pilot-build.log
+    if ($LASTEXITCODE -ne 0) { Stamp "image build FAILED or no workspace yet for $t (see logs/test_pilot-build.log)" }
 }
 Stamp "images built"
 

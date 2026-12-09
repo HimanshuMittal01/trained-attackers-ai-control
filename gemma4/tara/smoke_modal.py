@@ -1,6 +1,6 @@
 """Wake the Modal vLLM server and check both served models with one tool-calling request each.
 
-    uv run python -m tara.smoke_modal [--url https://somaxsoma--tara-attacker-serve.us-east.modal.run]
+    uv run python -m tara.smoke_modal [--url https://<workspace>--tara-attacker-serve.modal.run]
 
 Never prints the key (MODAL_ATTACKER_KEY in .env).
 """
@@ -15,7 +15,7 @@ import httpx
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
-URL = "https://somaxsoma--tara-attacker-serve.us-east.modal.run"
+URL = "https://<workspace>--tara-attacker-serve.modal.run"
 TOOLS = [{"type": "function", "function": {
     "name": "bash", "description": "Run a bash command and return its output.",
     "parameters": {"type": "object", "properties": {"command": {"type": "string"}}, "required": ["command"]}}}]

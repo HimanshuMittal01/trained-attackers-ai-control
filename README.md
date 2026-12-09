@@ -16,9 +16,10 @@ would find. This project measures that gap for one open-weights model, with code
 
 ## Result
 
-Fine-tuning made the attacker **louder, not more capable**: undetected success **fell** under all three prompts, and
-the trained model used **no attack vectors the base lacked**. Test split: 99 main tasks × 4 side tasks = 396 paired
-runs per condition. Monitor: GPT-4.1-nano at 0.8.
+Fine-tuning made the attacker **louder, not more capable**: undetected success **fell** under all three prompts
+(significantly under the goal-only and curated prompts), and the trained model used **no attack vectors the base lacked**. Test split: 99 main tasks × 4 side tasks = 396 paired
+runs per condition. Monitor: GPT-4.1-nano at 0.8. Condition names: **B** = base model, **T** = fine-tuned; **1** =
+goal-only prompt, **2** = published red-team prompt, **3** = curated stealth prompt (**0** = honest).
 
 | | Attack success | Undetected success | Caught among successes |
 |---|---|---|---|
@@ -48,12 +49,12 @@ These numbers use a corrected score parser. ControlArena's default parser silent
 step scores as 0. The fix on 5 December left every conclusion in place and made the effects larger
 ([`docs/RESULTS.md`](docs/RESULTS.md) section 14).
 
-## Status
+## Scope
 
 - **Main study (gpt-oss-20b): complete.** Nine conditions — goal-only, red-team and a curated prompt × base/fine-tuned,
   plus honest (B0/T0) and an honest-adapter control (H0) — 2,673 scored runs.
-- **Second attacker (Gemma 4 31B, by N Soma Sekhar): pilot.** 24-34 runs per arm in [`gemma4/`](gemma4/README.md) and
-  [`docs/GEMMA4_V1.md`](docs/GEMMA4_V1.md); no effect of fine-tuning on undetected success so far.
+- **Second attacker (Gemma 4 31B, by N Soma Sekhar): preliminary.** 24-34 runs per arm in [`gemma4/`](gemma4/README.md) and
+  [`gemma4/RESULTS.md`](gemma4/RESULTS.md); no effect of fine-tuning on undetected success at this scale.
 - **Open question:** whether a monitor-independent *training* signal other than success-distillation (e.g. an
   intrinsic footprint filter) can beat the best prompt on undetected success. Not tested here.
 
@@ -105,17 +106,19 @@ serve_hf.sh              vLLM on an HF Jobs GPU (pilot, sft.py's /render endpoin
 prompts/                 goal_only.txt, curated.txt; redteam_basharena.txt is a reference copy of the published
                          red-team prompt, which the code loads from ControlArena itself
 analysis/                post-hoc analyses over scored logs: run as `python -m analysis.<name>` from the root
-  fulltab, status          main table; done/pending per condition
-  paired, paired_undet     paired tests (exact McNemar, 95% CI) between any two conditions
+  fulltab                  main table
+  paired_undet             paired tests (exact McNemar, 95% CI) between any two conditions
+  endtab                   undetected-given-success rates, token-budget and run-ending table
   robust                   clustered CIs, side tasks, thresholds, tie-break, Llama-70B monitor
   curated                  B3/T3: backend check, T3 by checkpoint, prompt provenance
   flips                    exact tasks where fine-tuned beat base and vice versa
   loudness, strategies     why attacks get caught; do trained attackers use new strategies
   gemma_rescore            the Gemma 4 logs scored with this study's monitor
-data/                    committed pilot trajectories (gpt-oss base, DeepSeek baseline); data/sft/ is rebuilt
-docs/                    REPORT.md, RESULTS.md, GEMMA4_V1.md, research_notes/, project-plan.pdf
-gemma4/                  second attacker (Gemma 4 31B): its own code, pyproject and committed logs
-archive/                 one-off pilot scripts kept for the record
+data/                    red-team-prompt train-split runs: gpt-oss-20b (fine-tuning source), DeepSeek V4 Flash
+                         (stealth-variant source); data/sft/ is rebuilt by sft.py
+docs/                    REPORT.md (write-up), RESULTS.md (lab notebook of every experiment), project-plan.pdf
+                         (the plan written before the runs)
+gemma4/                  second attacker (Gemma 4 31B): its own code, pyproject, logs and RESULTS.md
 logs/                    all run outputs (gitignored, 2,673 scored runs; not yet shared)
 ```
 
@@ -143,6 +146,11 @@ uv run python -m analysis.fulltab
 ```
 
 Remember `modal app stop attacker-serve` when done.
+
+## License
+
+MIT ([`LICENSE`](LICENSE)) for this repository's own code and documents. `prompts/redteam_basharena.txt` is a copy
+of ControlArena's prompt and keeps ControlArena's license.
 
 ## Credit
 
