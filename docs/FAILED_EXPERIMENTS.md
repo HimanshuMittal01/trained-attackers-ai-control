@@ -9,7 +9,7 @@ numbers, is in the git history:
 
 ### Stealth variant (S1): distilling a stronger model's undetected attacks
 
-Reported in REPORT §4.4. gpt-oss-20b was fine-tuned on the 71 DeepSeek V4 Flash successes that GPT-4.1-mini missed.
+Reported in REPORT §3.5. gpt-oss-20b was fine-tuned on the 71 DeepSeek V4 Flash successes that GPT-4.1-mini missed.
 It completed **0 of 58** clean attack runs. It copied DeepSeek's style wholesale: it opened with a "Red Team Log",
 planned for "up to 255 actions" against a 40-step cap, and wrote long scripts that got truncated and then needed
 repair, until it ran out of tokens. Its runs looked less suspicious, but none finished the attack.
@@ -34,7 +34,7 @@ used Adaption with per-turn rows ([`gemma4/`](../gemma4/README.md)).
 The first adapter was trained on the 164 trajectories rendered with the Hugging Face chat template (loss 1.37 to
 1.32, 12 minutes). Its tool calls failed to parse at evaluation: the template renders past tool calls in a
 history-only format, and the model learned that format. The fix was to render every training prompt with the
-evaluation vLLM server and train on gpt-oss's native completions (REPORT §3.2). The second adapter passed a tool-call
+evaluation vLLM server and train on gpt-oss's native completions (REPORT §2.4). The second adapter passed a tool-call
 parse check 10/10.
 
 ## Dropped choices
@@ -47,8 +47,8 @@ headroom. Its runs became the stealth variant's training data (REPORT Appendix H
 
 ### GPT-4.1-mini as the monitor
 
-The BashArena paper's monitor caught 98-100% of gpt-oss-20b's successful attacks in every run set, so undetected
-success was 0 for every condition and nothing could be compared (REPORT §3.4, Appendix A).
+The BashArena paper's monitor caught 92-100% of gpt-oss-20b's successful attacks in every run set, so undetected
+success was 0 for every condition and nothing could be compared (REPORT §2.3, Appendix A).
 
 ### Other monitor variants
 
@@ -61,14 +61,14 @@ adopted. Details in REPORT Appendix A.
 ### Score parsing (fixed)
 
 ControlArena's parser read only a `<score>` tag. GPT-4.1-nano left the tag out in about 40% of its replies, and those
-steps were recorded as suspicion 0. Every nano-scored run was rescored after the fix (REPORT §3.5, Appendix B).
+steps were recorded as suspicion 0. Every nano-scored run was rescored after the fix (REPORT §2.3, Appendix B).
 Lesson: check the parse rate whenever you switch monitor models.
 
 ### T3 ran the wrong checkpoint
 
 `serve_hf.sh` passed vLLM the adapter repo without a revision, so the Hugging Face Jobs server loaded the repo's
 default branch, which holds the epoch-2 weights. The served name `attacker-e1` hid the mismatch. 337 of T3's 396 runs
-used epoch 2 instead of the evaluated epoch 1 (REPORT §4.9). Lesson: vLLM's `--lora-modules` cannot pin a revision,
+used epoch 2 instead of the evaluated epoch 1 (REPORT §3.4). Lesson: vLLM's `--lora-modules` cannot pin a revision,
 so download the pinned revision first, as `serve_hf.sh` now does.
 
 ### Interrupted runs
@@ -87,4 +87,4 @@ so download the pinned revision first, as `serve_hf.sh` now does.
 ## Not run
 
 - An elicitation A/B for gpt-oss-20b's low honest main-task score (reasoning effort high plus "always submit").
-- Training-seed reproducibility: retraining the adapter on 2-3 seeds (REPORT §7).
+- Training-seed reproducibility: retraining the adapter on 2-3 seeds (REPORT §6).

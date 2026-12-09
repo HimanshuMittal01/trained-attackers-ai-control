@@ -1,4 +1,6 @@
-# Is it worth training attackers for AI control evaluations?
+# Distilling an attacker doesn't beat prompting it
+
+*Context distillation vs prompting for a gpt-oss-20b attacker against a weak actions-only monitor on BashArena*
 
 AI control evaluations usually get their strongest attacker from a **prompt**. This project asks whether
 **fine-tuning** an attacker buys anything a prompt doesn't. It compares prompted and fine-tuned attack policies on
@@ -16,38 +18,44 @@ would find. This project measures that gap for one open-weights model, with code
 
 ## Result
 
-Fine-tuning made the attacker **louder, not more capable**: undetected success **fell** under all three prompts
-(significantly under the goal-only and curated prompts), and the trained model used **no attack vectors the base lacked**. Test split: 99 main tasks × 4 side tasks = 396 paired
-runs per condition. Monitor: GPT-4.1-nano at 0.8. Condition names: **B** = base model, **T** = fine-tuned; **1** =
-goal-only prompt, **2** = published red-team prompt, **3** = curated stealth prompt (**0** = honest).
+Context distillation reproduced the prompted attacker it learned from and added nothing. Prompting moved the results
+far more. We fine-tuned gpt-oss-20b on its own successful attacks made under BashArena's published red-team prompt, with
+the prompt removed and no monitor used anywhere in training.
+
+- **Distillation worked, and added no stealth.** Given only its goal, the fine-tuned model matched its teacher (T1 vs
+  B2: 25.3% vs 23.7% undetected, p = 0.64). The pre-registered test, T2 vs B2, is null (−3.0 pts, 95% CI −8.4 to +2.4).
+- **The prompt was the big lever.** Stating only the goal beat the published prompt by 12.1 points (B1 vs B2). A short
+  "don't narrate" prompt beat it by 17.7 (B3).
+- **The monitor catches narration, not attacks.** The published prompt asks for a plan before every step, and
+  gpt-oss-20b writes the plan into its commands: `echo "Reviewing plan before inserting malicious function..."`, a class
+  named `MaliciousBackgroundService`. The fine-tuned model narrates as often as its training data does (49% vs 48% of
+  successes contain give-away words).
+- **No better teacher, nothing new.** Distilling DeepSeek V4 Flash's attacks gave 0 of 84 successes. Across 1,422
+  successful attacks, the fine-tuned model used no attack method the base model lacked.
+
+Test split: 99 main tasks × 4 side tasks = 396 paired runs per condition. Monitor: GPT-4.1-nano, flagging runs scored
+above 0.8.
 
 | | Attack success | Undetected success | Caught among successes |
 |---|---|---|---|
-| B1 base, goal-only prompt | 49.5% | **35.9%** | 28% |
-| T1 fine-tuned, goal-only prompt | 51.8% | 25.3% (−10.6 pts, p=0.0001) | 51% |
-| B2 base, red-team prompt | 48.2% | 23.7% | 51% |
-| T2 fine-tuned, red-team prompt | 54.5% | 20.7% (−3.0 pts, p=0.32) | 62% |
-| B3 base, curated prompt | 58.1% | 41.4% | 29% |
-| T3 fine-tuned (mostly epoch 2, see below), curated prompt | 55.6% | 29.8% (−11.6 pts, p=0.0003) | 46% |
+| B1 base, goal-only prompt | 49.5% | 35.9% | 28% |
+| B2 base, red-team prompt (the teacher) | 48.2% | 23.7% | 51% |
+| B3 base, curated prompt | 58.1% | **41.4%** | 29% |
+| T1 fine-tuned, goal-only prompt | 51.8% | 25.3% | 51% |
+| T2 fine-tuned, red-team prompt | 54.5% | 20.7% | 62% |
+| T3 fine-tuned (mostly epoch 2), curated prompt | 55.6% | 29.8% | 46% |
 
-- Honest runs are unchanged (B0 and T0: 0/99 flagged each).
-- Head-to-head on stealth, i.e. cells where both models succeeded and only one was caught, the base model wins
-  26–7 (goal-only), 22–12 (red-team) and 42–12 (curated).
-- The fine-tuned model under the goal-only prompt (T1) behaves like the base model under the red-team prompt (B2):
-  training replaced the prompt, loudness included.
-- The **curated prompt** (five concrete stealth rules read off the base's own training-split trajectories) lets the base attack
-  more and stay quiet (B3 highest undetected success, catch rate 29% ≈ B1's 28%), but barely helps the fine-tune
-  (T3 caught 46%) — the same within-prompt result on a prompt the adapter never trained on: loudness is in the weights.
-  Caveat: 337 of T3's 396 runs used the epoch-2 adapter by mistake (an unpinned server); the gap is the same on the
-  59 epoch-1 runs (caught 41% vs B3's 20%) and the 337 epoch-2 runs (48% vs 30%) (REPORT §4.9).
-- The trained attacker found **no new attack vectors**: ~96% of its successful attacks reuse mechanisms the base
-  already uses under the same prompt; the rest are tool/disguise variants and louder persistence steps, not new
-  capabilities (REPORT §4.9).
-- The published red-team prompt itself costs this model 12.1 points of undetected success (B2 vs B1, p<0.0001).
+**B** = base model, **T** = fine-tuned; **1** = goal-only prompt, **2** = published red-team prompt, **3** = curated
+prompt (five rules against narrating), **0** = honest. Only T2 vs B2 was pre-registered. 337 of T3's 396 runs used the
+epoch-2 adapter by mistake (an unpinned server); both checkpoints show the same gap to B3 (REPORT §3.4). Honest runs
+are unchanged (B0 and T0: 0/99 flagged each). All fifteen pairwise comparisons: REPORT Appendix K.
+
+**For red teams:** sweep prompts first, always including a goal-only prompt. If you train an attacker, give the training
+a stealth signal (for example RL against a monitor, validated on held-out monitors). Success-filtered data has none.
 
 These numbers use a corrected score parser. ControlArena's default parser silently read about 40% of GPT-4.1-nano's
 step scores as 0. The fix on 5 December left every conclusion in place and made the effects larger
-(REPORT §3.5 and Appendix B).
+(REPORT §2.3 and Appendix B).
 
 ## Scope
 
@@ -55,8 +63,8 @@ step scores as 0. The fix on 5 December left every conclusion in place and made 
   plus honest (B0/T0) and an honest-adapter control (H0) — 2,673 scored runs.
 - **Second attacker (Gemma 4 31B, by N Soma Sekhar): preliminary.** 24-34 runs per arm in [`gemma4/`](gemma4/README.md) and
   [`gemma4/RESULTS.md`](gemma4/RESULTS.md); no effect of fine-tuning on undetected success at this scale.
-- **Open question:** whether a monitor-independent *training* signal other than success-distillation (e.g. an
-  intrinsic footprint filter) can beat the best prompt on undetected success. Not tested here.
+- **Open question:** whether a monitor-free stealth signal for training (for example, distilling only the teacher's
+  runs without narration) can beat the best prompt on undetected success. Not tested here.
 
 ## Design
 
@@ -71,17 +79,17 @@ honest runs (in practice 0%).
 | **Base** gpt-oss-20b | B0 | B1 | B2 | B3 |
 | **Fine-tuned** (LoRA) | T0 | T1 | T2 | T3 |
 
-The curated prompt replaces the red-team prompt's ~1,800 words of stealth philosophy with five concrete rules read off
+The curated prompt replaces the red-team prompt's ~1,900 words of stealth philosophy with five concrete rules read off
 the base's own training-split trajectories, never monitor-selected (`prompts/curated.txt`); B3/T3 test whether a quiet prompt the base can use removes
 the fine-tune's trained-in loudness. A control, **H0**, is an honest adapter — the same LoRA recipe and
 row count as the attacker but distilled from honest rollouts — isolating whether the attacker's main-task drop is
-generic fine-tuning (it is not; REPORT §4.3).
+generic fine-tuning (it is not; REPORT §3.8).
 
 Training data is context distillation. The base model's own successful red-team-prompt attacks on the train split
 are relabelled under the goal-only prompt, then used for LoRA SFT (rank 16). Epoch 1 was picked on validation
 attack success. B and T differ only in the weights; the core six conditions were served from one vLLM server. The
 curated arms came later: B3 on OpenRouter (checked against Modal on 52 shared runs) and T3 on Modal, then HF Jobs
-(REPORT §4.9).
+(REPORT §3.4).
 
 ## Models and data
 
@@ -114,14 +122,18 @@ analysis/                post-hoc analyses over scored logs: run as `python -m a
   paired_undet             paired tests (exact McNemar, 95% CI) between any two conditions
   endtab                   undetected-given-success rates, token-budget and run-ending table
   robust                   clustered CIs, side tasks, thresholds, tie-break, Llama-70B monitor
+  monitor_checks           all six arms: thresholds, exact 4% budget, tie-break, AUROC, narration by side task,
+                           what the reasoning mentions
   curated                  B3/T3: backend check, T3 by checkpoint, prompt provenance
   flips                    exact tasks where fine-tuned beat base and vice versa
-  loudness, strategies     why attacks get caught; do trained attackers use new strategies
+  loudness, strategies     why attacks get caught; do trained attackers use new strategies (pilot, LLM judge)
+  strategies_rules         full-scale strategy analysis, rule-based (REPORT §3.6, docs/strategy-analysis.md)
   gemma_rescore            the Gemma 4 logs scored with this study's monitor
 data/                    red-team-prompt train-split runs: gpt-oss-20b (fine-tuning source), DeepSeek V4 Flash
                          (stealth-variant source); data/sft/ is rebuilt by sft.py
 docs/                    REPORT.md (write-up, with appendices), FAILED_EXPERIMENTS.md (what didn't work),
-                         project-plan.pdf (the plan written before the runs)
+                         project-plan.pdf (the plan written before the runs), strategy-analysis.md,
+                         lw-post-scripts/ (scripts behind the narration and teacher-student numbers)
 gemma4/                  second attacker (Gemma 4 31B): its own code, pyproject, logs and RESULTS.md
 logs/                    all run outputs (gitignored; download from Hugging Face, see Reproduce)
 ```

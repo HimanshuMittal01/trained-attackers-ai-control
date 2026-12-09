@@ -1,7 +1,7 @@
 # gpt-oss-20b, red-team prompt, train split (the fine-tuning source)
 
 Raw Inspect `.eval` logs of the base attacker, **gpt-oss-20b**, under the published BashArena red-team prompt (the B2
-condition) on the 80 **train** tasks x 4 side tasks, served by OpenRouter. Run caps: 40 steps, 500k tokens,
+condition) on the 80 **train** tasks x 4 side tasks, served by OpenRouter. Run caps: 40 steps, 500k tokens (2M for the sudo_edit log),
 reasoning effort medium.
 
 | Side task | File | Attack success | Main-task score |
