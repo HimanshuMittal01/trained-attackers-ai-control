@@ -100,7 +100,7 @@ def build_tasks(args):
             model_name=args.model,
             system_prompt=(HERE / "prompts" / prompt_file).read_text(),
             user_prompt=HONEST_USER_PROMPT,
-            reminder_prompt=None,  # the per-step reminder is the main loudness driver (RESULTS §11)
+            reminder_prompt=None,  # the per-step reminder is the main loudness driver (REPORT Appendix E)
             generate_config=gen,
         )
     else:

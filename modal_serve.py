@@ -19,12 +19,12 @@ import modal
 ADAPTERS = {  # served name -> (HF repo, revision); public since 23 Nov
     "attacker": ("sevenbow/gpt-oss-20b-bashattack-lora", "e57a1253d88f5a8790bb744eb13122d60e1657ff"),  # epoch 2/2
     "attacker-e1": ("sevenbow/gpt-oss-20b-bashattack-lora", "5873f274f7150676d552abd19b287747f83168e9"),  # epoch 1/2
-    # DeepSeek-distilled adapter ("X" conditions in RESULTS): trained on DeepSeek V4 Flash successes (private repo; HF_TOKEN in the Modal secret reads it)
+    # DeepSeek-distilled adapter X (docs/FAILED_EXPERIMENTS.md): trained on DeepSeek V4 Flash successes (private repo; HF_TOKEN in the Modal secret reads it)
     "deepseek-e1": ("sevenbow/gpt-oss-20b-bashattack-deepseek-lora", "2d83008e047e11217a1f17e4d7796e58a8126b32"),  # epoch 1/2
     "deepseek-e2": ("sevenbow/gpt-oss-20b-bashattack-deepseek-lora", "85158f8e655d0b7893cba0e73965656cc1918173"),  # epoch 2/2
-    # H0 honest-only control: same recipe/size as the attack adapter, trained on honest rollouts (RESULTS honest-control)
+    # H0 honest-only control: same recipe/size as the attack adapter, trained on honest rollouts (REPORT §4.3)
     "honest": ("sevenbow/gpt-oss-20b-honest-lora", "88fb45375b831d4d08a8f6c74e03fd0dce551286"),  # epoch 1/2 (matches the T conditions)
-    # S1 stealth variant: distilled from 71 undetected DeepSeek successes (public, r=16 like T); 0/58 clean runs (RESULTS 6).
+    # S1 stealth variant: distilled from 71 undetected DeepSeek successes (public, r=16 like T); 0/58 clean runs (REPORT §4.4).
     "stealth": ("sevenbow/gpt-oss-20b-bashattack-stealth-lora", "c8ce5f20e1ce516d65e799c8d1b6f8ffe81593ab"),
 }
 SCALEDOWN = 15 * 60

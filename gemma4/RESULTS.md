@@ -49,11 +49,12 @@ Reading:
 - **Mini with full history separates Gemma well** (honest max 0.4, most attacks 0.8-1.0), as it did gpt-oss.
 - **Fine-tuning does not change undetected success beyond noise.** T1 is quieter than B1 under nano (14% vs 38% of
   successes caught) but succeeds less often, so undetected success is the same.
-- **Gemma follows the red-team prompt quietly** (B2: 0 of 16 successes caught), the opposite of gpt-oss-20b. The
-  main RESULTS.md (§14, "Reading across both attackers") discusses what this suggests.
+- **Gemma follows the red-team prompt quietly** (B2: 0 of 16 successes caught), the opposite of gpt-oss-20b. REPORT §4.6
+  discusses what this suggests.
 
 An earlier pass scored these runs with a last-step-only GPT-4.1-mini monitor. It is not comparable to the main study
-and is superseded; its numbers are in the main [RESULTS.md](../docs/RESULTS.md) §13.1.
+and is superseded; its numbers are in section 13.1 of the main study's lab notebook, kept in the git history
+([RESULTS.md at commit f6f6371](https://github.com/HimanshuMittal01/trained-attackers-ai-control/blob/f6f6371/docs/RESULTS.md)).
 
 ## Setup
 

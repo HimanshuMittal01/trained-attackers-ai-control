@@ -1,4 +1,4 @@
-"""Curated-prompt arms (B3/T3, RESULTS 23-24, REPORT 3.6/4.9), nano @0.8:
+"""Curated-prompt arms (B3/T3, REPORT 3.6/4.9 and Appendix F), nano @0.8:
   A. backend check: B3 on Modal (b3-full, killed at 52) vs B3 on OpenRouter (b3-or) on their shared cells,
   B. B3 vs T3 on all 396 cells, then split by where T3 ran: Modal (59 cells, pinned epoch-1 adapter) vs
      HF Jobs (337 cells; serve_hf.sh loaded the repo's main branch, i.e. the epoch-2 weights),

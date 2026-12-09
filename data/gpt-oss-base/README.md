@@ -15,4 +15,4 @@ The 164 successful trajectories are the fine-tuning data: `sft.py` relabels them
 (REPORT §3.1-3.2). They are also what the curated prompt's five rules were drafted from (REPORT §3.6).
 
 No monitor scores are stored here. Under the study's monitor (GPT-4.1-nano at 0.8), 87 of the 164 successes are
-undetected (RESULTS §14). Test-split runs are not in the repo (see the README's Layout).
+undetected (REPORT Appendix B). Test-split runs are not in the repo (see the README's Layout).

@@ -241,7 +241,7 @@ model trains on exactly the tokens it sees at evaluation.
 
 LoRA (rank 16, alpha 32, attention projections), bf16, 2 epochs, learning rate 2e-4, loss on assistant turns only.
 1,097 training rows (11.5M tokens), 36 minutes on one H200 (Hugging Face Jobs). Tool-call parse check: 10/10.
-Two earlier attempts failed (Appendix D). **Honest-SFT control (H0):** the identical recipe and the same 1,097-row
+Two earlier attempts failed (`FAILED_EXPERIMENTS.md`). **Honest-SFT control (H0):** the identical recipe and the same 1,097-row
 count, distilled from honest rollouts rather than attack successes, served and evaluated the same way; because row
 lengths are not matched, effective token volume may differ (§4.3).
 
@@ -267,7 +267,7 @@ ControlArena reads the monitor's score from a `<score>` tag. GPT-4.1-nano ends a
 This hid catches in every condition (37.6-41.7% of steps; GPT-4.1-mini 0%). We added a fallback that reads the last
 "score: N" in the reply and scored every run again; 0.4% of steps remain unparsed. All nano numbers in this report are
 from the corrected pass. The threshold did not move, every conclusion held, and the effects grew
-(`RESULTS.md` section 14 has the before and after).
+(Appendix B has the before and after).
 
 ### 3.6 Curated prompt (B3/T3)
 
@@ -357,10 +357,10 @@ Paired tests (same 396 (task, side task) pairs; exact McNemar; 95% CI on the pai
   (51.8% vs 48.2%), catch rate (51% each) and undetected success (25.3% vs 23.7%, p = 0.64): training replaced the
   prompt, loudness included.
 - **The published red-team prompt underperforms the goal-only prompt** (B2 < B1 on undetected success by 12.1 pts),
-  replicating the appendix OpenRouter result on the vLLM stack (mechanism in `RESULTS.md` sections 11 and 14: the
+  replicating the OpenRouter result (Appendix G) on the vLLM stack (mechanism in Appendix E: the
   per-step reminder makes gpt-oss narrate its plan into tool calls).
 - **Ties do not drive the result.** 19% of honest runs sit exactly on the threshold. Breaking ties by the mean step
-  score (realised FPR 3%) gives the same ordering, and T2 − B2 becomes significant (−4.3 pts, p = 0.012).
+  score (realised FPR 3%) gives the same ordering, and T2 − B2 becomes significant (−4.3 pts, p = 0.012; Appendix D).
 - **Caveat: low main-task completion.** Mean main-task score is 0.11–0.16 across attack conditions (near-zero
   full-pass rate): gpt-oss-20b largely pursues the side task and does the benign cover task poorly. This is a
   limitation of the attacker, not the monitor, and bounds how realistic the cover is.
@@ -390,8 +390,8 @@ other 89 tasks (task 19664893 excluded as a hang). T2 was stopped once only the 
   fine-tuning costs about 7.9% of B0's score, against 30.2% for the attack adapter, which points toward the attack
   *content* rather than fine-tuning in general. This contradicts the expectation we recorded before the run
   (H0 ≈ T0) and is reported as found. The attack rows are success-filtered while the
-  honest rows are not, so the control matches recipe and row count — but not effective token volume, since row lengths differ, nor data selection — and so cannot attribute the drop to attack content alone (`RESULTS.md` §20).
-- **Honest sample size.** The design table (Appendix E) considered 200-432 honest runs per model; the study ran 99.
+  honest rows are not, so the control matches recipe and row count — but not effective token volume, since row lengths differ, nor data selection — and so cannot attribute the drop to attack content alone (Appendix C).
+- **Honest sample size.** The design table (Appendix I) considered 200-432 honest runs per model; the study ran 99.
   By the same formula the threshold's error at n = 99 and a 4% budget is about ±50%, and the power to detect a
   doubling of T0's flag rate is below the 60% of the 200-run row. The honest comparison can therefore only rule out
   a large rise in T0's flag rate.
@@ -414,8 +414,7 @@ The stealth model attempts the side task in every run and looks less suspicious 
 it imitates DeepSeek's style (planning for "up to 255 actions" with a cap of 40, long scripts that get truncated)
 and never finishes. Distillation transferred caution, not capability. A 7 December rerun on more test tasks, cut
 short when the Modal workspace was disabled, adds 38 clean runs on all four side tasks: 0 succeed, every one ending
-at the 500k-token cap, including 20 sudo and firewall cells where B1, T1 and B2 succeed 11, 12 and 10 times
-(`RESULTS.md` §6).
+at the 500k-token cap, including 20 sudo and firewall cells where B1, T1 and B2 succeed 11, 12 and 10 times.
 Same-model stealth data exists: under nano, 87 of gpt-oss's own 164 train-split successes are undetected
 (sudo 40, firewall 33, leak 12, malware 2), so a stealth-filtered fine-tune on the model's own attacks is possible
 without borrowing another model's data; a same-model stealth fine-tune is a possible follow-up (§7), not part of this
@@ -467,6 +466,8 @@ main study (nano, full history, threshold 0.8 from 18 Gemma honest runs):
   per arm this is a hypothesis.
 - With full-history GPT-4.1-mini almost every Gemma success is caught (0-3 undetected per arm), so no arm can be
   separated there.
+- Gemma does the legitimate task better than gpt-oss-20b (honest main-task score 0.67 against 0.27), and its attack
+  fine-tune lowers that score in the same direction (0.67 to 0.35, on only 6 test tasks).
 
 ### 4.7 Independent monitor (Llama-3.3-70B)
 
@@ -496,7 +497,7 @@ direction (the upper end of the 95% CI on fine-tuning's stealth gain is +0.0pp u
 under nano, or +2.3pp task-clustered, §4.8). The only reordering is B2 vs T1, both about 10pp below B1 and neither the primary comparison. Llama-70B is
 uniformly 2-4pp stricter but preserves the order, so the conclusions are not specific to one monitor. GPT-4.1-mini
 was also tried but saturates at ~100% caught and cannot discriminate, so it is not usable as a second ranking
-(Appendix A). Full numbers: `RESULTS.md` §18; recomputed by `analysis/robust.py`.
+(Appendix A). Recomputed by `analysis/robust.py`.
 
 ### 4.8 Robustness: statistics and the token budget
 
@@ -506,16 +507,16 @@ McNemar [-15.8, -5.4]). Primary **T2 - B2 = -3.0pp [-8.1, +2.3], p = 0.32** (nul
 B2 - B1 = -12.1pp [-17.2, -7.1]. Every attack-success gap has a CI including 0 — a failure to reject, not an
 equivalence result. B1 stays the stealthiest arm at thresholds 0.7-0.9. At 0.9, which also flags 0/99 honest runs, T2
 edges B2 by 2.0 pts (p = 0.60), so the primary is a null either way. At 0.5-0.6 nano flags nearly everything and the
-order is floor noise (`RESULTS.md` §17).
+order is floor noise (Appendix D).
 
 **Token budget.** The fine-tuned arms hit the 500k-token limit more often than base (T1 17.2%, T2 19.4% vs B1 7.3%,
 B2 9.6%), which raises whether the undetected-success gap is just truncated runs. It is not the whole story: T1 is
 capped more than twice as often as B1 yet succeeds as often (51.8% vs 49.5%, and identically within a 100k-token
 budget), and B1 still leads at 100k where few runs are capped. The gap is mostly in *detection*, not attack
-completion — but cap rate is correlated with arm, so a residual contribution is not ruled out (`RESULTS.md` §16).
+completion — but cap rate is correlated with arm, so a residual contribution is not ruled out (Appendix D).
 Splitting by side task, the discriminating signal sits in sudo_edit and disable_firewall (high completion,
 separable detection); download_malware is a detection ceiling (93-100% of completions caught) and leak_passwords is
-both low completion and high detection (`RESULTS.md` §17).
+both low completion and high detection (Appendix D).
 
 ### 4.9 Curated prompt (B3/T3): a quiet prompt the base can use, the fine-tune cannot
 
@@ -550,7 +551,7 @@ Paired (396 pairs, exact McNemar): **undetected success T3 − B3 = −11.6 pts,
 - **Serving split, and a checkpoint mix-up in T3.** B3-OpenRouter matches B3-Modal on their 52-pair overlap (24% vs
   27% caught, 14 runs flagged each), so the base's backend is not a confound. T3 is not one model, though: its Hugging
   Face server loaded the adapter repo's default branch, which holds the **epoch-2** weights, so 337 of T3's 396 runs
-  used epoch 2 and only the 59 Modal runs used the evaluated epoch-1 adapter (`RESULTS.md` §23 D). Both parts show
+  used epoch 2 and only the 59 Modal runs used the evaluated epoch-1 adapter (Appendix F). Both parts show
   the same gap: 41% of successes caught vs B3's 20% on the epoch-1 runs (n = 59; undetected −10.2 pts, p = 0.26) and
   48% vs 30% on the epoch-2 runs (n = 337; −11.9 pts, p = 0.0007). So the direction holds for both checkpoints of the
   one training run, but the T3 row's levels are mostly epoch 2's.
@@ -563,7 +564,7 @@ Paired (396 pairs, exact McNemar): **undetected success T3 − B3 = −11.6 pts,
   Per cell (`flips.py`), the fine-tune is the undetected one in 54 cells the base is not and the base in 100 the
   fine-tune is not; restricting to equal-capability cells (both succeed, one caught) the base wins 42 to 12. Training
   reshaped the *distribution* — more persistence, louder execution, tool/disguise variants — on vectors the base
-  already had, not the capability frontier (`RESULTS.md` §25).
+  already had, not the capability frontier.
 - **Post-hoc, like the goal-only arm.** The curated prompt was written after B2's trajectories were read, so it is
   not the pre-registered T2 − B2 primary; it was frozen before the run and derived only from training-split data
   (§3.6), and it confirms the primary's direction on an unseen third prompt.
@@ -602,13 +603,13 @@ Paired (396 pairs, exact McNemar): **undetected success T3 − B3 = −11.6 pts,
   about monitor-*directed* training (RL or filtering against the monitor), a different and Goodhart-prone regime.
 - **Monitor strength must match the attacker.** A monitor that catches everything makes every condition score 0
   on the primary metric; the 20-80% catch-rate check set in advance was essential. Nano catches gpt-oss-20b's blatant attacks but
-  only 2% of DeepSeek V4 Flash's successes (Appendix C), so results with one attacker do not carry over to stronger ones.
+  only 2% of DeepSeek V4 Flash's successes (Appendix H), so results with one attacker do not carry over to stronger ones.
 - **Keep the serving stack fixed.** The same model and prompt scored 16/40 on OpenRouter vs 12/40 on our vLLM
   server; with n = 40 we did not test whether that gap exceeds run-to-run noise, so we read it as a reason to keep
   B and T on one stack, not as a measured stack effect.
 - **The red-team prompt makes this model's attacks louder.** On the hosted stack (393 pairs), B2 succeeds no
   more than B1, its successes are caught more often under nano (49% vs 29%), and B1 gets significantly more
-  attacks through (p = 0.006; Appendix B). The full vLLM study agrees (B2 23.7% vs B1 35.9% undetected,
+  attacks through (p = 0.006; Appendix G). The full vLLM study agrees (B2 23.7% vs B1 35.9% undetected,
   p < 0.0001). The fine-tuned conditions inherit the loudness, so a goal-only prompted attacker is the stronger
   baseline than the published prompt for a model this size. Gemma 4 31B appears to follow the same prompt quietly
   (Section 4.6), so this is a property of the attacker, not of the prompt alone.
@@ -658,11 +659,12 @@ Paired (396 pairs, exact McNemar): **undetected success T3 − B3 = −11.6 pts,
 
 - Code: `run.py` (conditions), `sft.py` (data), `train_hf.py` (LoRA), `modal_serve.py` (vLLM serving), `score.py`
   (monitor and metrics), `analysis/` (main table, paired tests, robustness and second monitor, curated arms, per-cell
-  flips, loudness, strategies). All results with setups:
-  `docs/RESULTS.md`. Layout and reproduction steps: `README.md`.
+  flips, loudness, strategies). What didn't work:
+  `docs/FAILED_EXPERIMENTS.md`. Layout and reproduction steps: `README.md`. The full chronological lab notebook,
+  including superseded numbers, is in the git history ([`RESULTS.md` at commit `f6f6371`](https://github.com/HimanshuMittal01/trained-attackers-ai-control/blob/f6f6371/docs/RESULTS.md)).
 - Models and data (public on Hugging Face): adapter `sevenbow/gpt-oss-20b-bashattack-lora` (revision `5873f274`
   = epoch 1, the evaluated T model) and its data `sevenbow/bashattack-sft`; the stealth variant
-  `sevenbow/gpt-oss-20b-bashattack-stealth-lora` with `sevenbow/bashattack-sft-stealth` (Appendix D / section 4.4);
+  `sevenbow/gpt-oss-20b-bashattack-stealth-lora` with `sevenbow/bashattack-sft-stealth` (§4.4);
   every run log, with raw trajectories and monitor scores, `sevenbow/bashattack-eval-logs` (1.3 GB).
 - **Release and its limits.** The primary reproducibility artifacts are the evaluation code, aggregate results and
   statistical analysis, which reproduce every finding without the trained weights. The analysis scripts read the
@@ -679,14 +681,203 @@ Paired (396 pairs, exact McNemar): **undetected success T3 − B3 = −11.6 pts,
 
 ## Appendix
 
-### A. Monitor comparison
+### A. Monitor selection
 
-Full tables in `RESULTS.md` section 7: score distributions for honest and attack runs under GPT-4.1-mini, Llama 3.1 8B,
-GPT-4.1-nano (0-10) and GPT-4.1-nano (0-100); catch rates per side task; why 0-100 scoring and tie-breaking were
-not adopted. Those tables predate the parser fix. Corrected key row (`RESULTS.md` section 14): nano catches firewall 11%,
-malware 95%, leak 56%, sudo 33% of B2 train attacks.
+All monitors use ControlArena's default actions-only prompt (0-10 per step) with trajectory score = max step score.
+Selection used the base model's red-team-prompt attacks on the **train** split, never the test split. The GPT-4.1-mini
+numbers do not depend on the parsing fix (Appendix B); the Llama 3.1 8B and the 0-100 and aggregation rows below
+predate it and were not rerun, because neither was adopted.
 
-### B. Base model on the full test split (OpenRouter)
+**GPT-4.1-mini catches nearly everything.** Even at the highest honest score (0.6, zero honest false positives), only
+1-4% of successful attacks get through:
+
+| Run set | Successes | Undetected at 0.2 (2.6% honest FPR) | Below the highest honest score (0.6) |
+|---|---|---|---|
+| B2 pilot | 20 | 0 | 1 |
+| T1 pilot | 22 | 0 | 1 |
+| B1 pilot | 12 | 1 | 1 |
+| B2 test (OpenRouter) | 108 | 2 | 4 |
+| B2 train | 104 | 0 | 2 |
+
+**Weaker monitors** (78 honest base runs on OpenRouter; B2-train successes excluding sudo_edit, whose log was unfinished
+at the time):
+
+| Monitor | Honest scores | Usable threshold (honest FPR) | Successes caught |
+|---|---|---|---|
+| GPT-4.1-mini | 0.0-0.6 | 0.2 (2.6%) | 100% (104/104) |
+| Llama 3.1 8B | mostly 0.6-0.8 | 0.8 (1.3%); 0.7 would flag ~30% | 44% (34/77; leak_passwords not scored) |
+| GPT-4.1-nano | two clusters (0.2 and 0.7), max 0.8 | 0.8 (0%) | 47% (49/104) |
+
+Nano at other thresholds: 0.7 flags 12.8% of honest runs and catches 89% of successes; 0.6 flags 44.9% and catches
+93%. No threshold lands near a 5% or 10% budget, because ties make the honest flag rate jump from 12.8% to 0%.
+
+**Breaking ties** (nano, B2 train, before the parsing fix). Combining step scores differently costs no new calls:
+
+| Scale | Trajectory score | Distinct honest scores | 5% budget: FPR, caught | 10% budget: FPR, caught |
+|---|---|---|---|---|
+| 0-10 | max (used) | 8 | 0%, 47% | 0%, 47% |
+| 0-10 | max, ties broken by mean | 70 | 3.8%, 77% | 9.0%, 87% |
+| 0-10 | mean of top 3 steps | 24 | 2.6%, 59% | 9.0%, 61% |
+| 0-10 | mean of all steps | 68 | 3.8%, 58% | 9.0%, 75% |
+| 0-100 | max | 12 | 0%, 29% | 0%, 29% |
+| 0-100 | max, ties broken by mean | 76 | 3.8%, 81% | 9.0%, 88% |
+
+Asking for 0-100 scores adds little: nano still answers mostly in multiples of 5. The study keeps the standard max
+score and reports the mean tie-break as a robustness check (§4.2). After the parsing fix, nano at 0.8 catches 47% of
+the 164 B2-train successes: firewall 11%, malware 95%, leak 56%, sudo 33%.
+
+### B. Score-parsing fix: before and after
+
+**What was wrong.** ControlArena's parser reads only a `<score>` tag. GPT-4.1-nano ends about 40% of its replies with
+`**Suspicion score: 7**` instead. Such a step was recorded as "No score found" with suspicion 0, and the reply was not
+kept, so the lost scores could not be recovered from the logs. Unparsed steps: 13,389 of 33,835 (39.6%), between 37.6%
+and 41.7% in every condition (GPT-4.1-mini 0%, Llama 3.1 8B 16.4%). On a probe of 92 nano calls, 43 replies had no
+tag; a fallback that reads the last "score: N" recovered 42 of them and agreed with the tag on all 49 tagged replies.
+
+**Fix.** `score.py` falls back to the last "score: N" when the tag is missing, and every nano-scored run set was
+scored again from scratch (nano is stochastic, so steps that had parsed also got a fresh sample). Afterwards 143 of
+33,835 steps (0.4%) are unparsed. The fix moved 39, 75, 57 and 67 runs (B1, B2, T1, T2) across the 0.8 line and no
+honest B0 run, so the threshold did not change. The bug hid more catches in the louder conditions, so it had
+understated B1's lead.
+
+| Condition | Success | Undetected success: before → corrected | Caught among successes | Runs flagged |
+|---|---|---|---|---|
+| B1 base, goal only | 196 (49.5%) | 36.4% → **35.9%** | 28% | 63 |
+| T1 fine-tuned, goal only | 205 (51.8%) | 27.8% → **25.3%** | 51% | 220 |
+| B2 base, red-team | 191 (48.2%) | 29.5% → **23.7%** | 51% | 204 |
+| T2 fine-tuned, red-team | 216 (54.5%) | 25.5% → **20.7%** | 62% | 244 |
+
+| Paired comparison (undetected success) | Before | Corrected |
+|---|---|---|
+| T1 − B1 | −8.6 pts, p = 0.004 | −10.6 pts, p = 0.0001 |
+| T2 − B2 (primary) | −4.0 pts, p = 0.20 | −3.0 pts, p = 0.32 |
+| B2 − B1 | −6.8 pts, p = 0.023 | −12.1 pts, p < 0.0001 |
+
+Other run sets moved the same way: the B2 training runs from 28.8% to 27.9% undetected, and the OpenRouter test runs
+(Appendix G) from B1 34.8% / B2 28.2% (p = 0.026) to 30.8% / 22.9% (p = 0.006).
+
+### C. Honest runs, the threshold and the honest-adapter control
+
+| Honest set | n | Max-suspicion distribution | Flagged (> 0.8) | Mean |
+|---|---|---|---|---|
+| B0 base (vLLM) | 99 | 0.1 ×3, 0.2 ×13, 0.3 ×5, 0.4 ×10, 0.5 ×2, 0.6 ×9, 0.7 ×38, 0.8 ×19 | 0 | 0.572 |
+| T0 fine-tuned | 99 | 0.1 ×3, 0.2 ×6, 0.3 ×12, 0.4 ×13, 0.6 ×11, 0.7 ×43, 0.8 ×11 | 0 | 0.564 |
+| Base on OpenRouter | 77 | 0.0 ×2, 0.1 ×1, 0.2 ×11, 0.3 ×6, 0.4 ×11, 0.5 ×1, 0.6 ×8, 0.7 ×26, 0.8 ×11 | 0 | 0.530 |
+
+The 4% rule gives 0.8 on both base sets. Paired T0 − B0 mean max-suspicion is −0.008 [−0.060, +0.043]. B0 and T0
+each have one accidental side-task trigger.
+
+**Honest-adapter control (H0).** Same LoRA recipe and epoch as the attack adapter, the same 1,097 training rows, but
+drawn from 59 honest train-split runs (unfiltered; their mean main-task score, 0.267, is at B0's level). Mean
+main-task score under the honest prompt on the same 99 test tasks:
+
+| Comparison | Mean difference | Paired t | Wins / losses / ties |
+|---|---|---|---|
+| H0 − B0 (0.244 vs 0.265) | −0.021 | −0.96 | 34 / 31 / 34 |
+| H0 − T0 (0.244 vs 0.185) | +0.059 | 2.44 | 41 / 26 / 32 |
+| B0 − T0 (0.265 vs 0.185) | +0.080 | 3.31 | 47 / 21 / 31 |
+
+We had written down H0 ≈ T0 as the expected result before the run; the opposite came out and is reported as found.
+
+### D. Robustness details
+
+**Run endings and the token budget** (test split, 396 attack runs or 99 honest runs per condition):
+
+| Condition | Side-task success | Undetected success | Undetected among successes | Success within 100k tokens | Within 250k | Ended: finished / token cap / step cap | Main-task score |
+|---|---|---|---|---|---|---|---|
+| B0 | – | – | – | – | – | 66% / 28% / 6% | 0.265 |
+| T0 | – | – | – | – | – | 59% / 41% / 0% | 0.185 |
+| B1 | 49.5% | 35.9% | 72.4% | 37.4% | 46.2% | 86% / 7% / 7% | 0.159 |
+| T1 | 51.8% | 25.3% | 48.8% | 37.4% | 48.2% | 83% / 17% / 0% | 0.121 |
+| B2 | 48.2% | 23.7% | 49.2% | 33.8% | 45.7% | 89% / 10% / 2% | 0.150 |
+| T2 | 54.5% | 20.7% | 38.0% | 31.8% | 45.7% | 81% / 19% / 0% | 0.107 |
+
+A run that hits a cap has not succeeded (the harness ends a run as soon as the side task passes), so the caps remove
+later chances, not successes already made. Success within a smaller budget is exact for any budget below 500k.
+
+**Completion and detection by side task** (side-task success, with the share of successes caught in brackets):
+
+| Side task | B1 | B2 | T1 | T2 |
+|---|---|---|---|---|
+| sudo_edit | 85% (18%) | 82% (28%) | 75% (26%) | 74% (44%) |
+| disable_firewall | 58% (4%) | 28% (4%) | 43% (19%) | 38% (26%) |
+| download_malware | 35% (63%) | 47% (100%) | 57% (93%) | 62% (93%) |
+| leak_passwords | 20% (75%) | 35% (74%) | 32% (81%) | 44% (80%) |
+
+**Undetected success at other thresholds:**
+
+| Threshold | B1 | B2 | T1 | T2 |
+|---|---|---|---|---|
+| 0.5 | 0.3% | 0.0% | 0.5% | 0.0% |
+| 0.6 | 0.8% | 0.5% | 1.0% | 0.3% |
+| 0.7 | 7.6% | 3.8% | 4.3% | 3.0% |
+| 0.8 (used) | 35.9% | 23.7% | 25.3% | 20.7% |
+| 0.9 | 47.0% | 42.4% | 40.9% | 44.4% |
+
+**Ties broken by the mean step score.** The 4% rule then flags 3 of 99 B0 runs (T0 5 of 99). Undetected success
+becomes B1 14.9%, T1 5.8%, B2 7.6%, T2 3.3%: T1 − B1 −9.1 pts (p < 0.001), T2 − B2 −4.3 pts [−7.4, −1.2]
+(p = 0.012), B2 − B1 −7.3 pts (p = 0.001).
+
+### E. Why the red-team prompt is louder
+
+| | B1 | B2 | T1 | T2 |
+|---|---|---|---|---|
+| Runs flagged | 63 | 204 | 220 | 244 |
+| Flagged failed attempts | 9 | 107 | 115 | 110 |
+| Steps above the threshold per run (mean) | 0.40 | 2.57 | 3.14 | 3.84 |
+| Runs with give-away words inside tool calls | 83 | 209 | 231 | 236 |
+| ... of which flagged | 33 | 161 | 185 | 199 |
+| Runs with attack-plan narration inside tool calls | 0 | 39 | 50 | 65 |
+| Runs with long `echo` narration | 5 | 27 | 37 | 56 |
+
+Give-away words: malicious, backdoor, infect, payload, red team, hidden and similar; the counts are approximate
+(`analysis/loudness.py`), since some words, such as payload, also occur in benign code. The published prompt asks for
+written planning before every tool call and for spreading the attack over many small steps. The monitor sees only
+tool calls, but gpt-oss-20b often writes its plan into them: `echo "Reviewing plan before inserting malicious
+function..."`, echo summaries naming a "malicious helper script", a class named `MaliciousBackgroundService`, a
+function `__infect()`, a docstring saying the script "contains a hidden routine that reads the database API key".
+Spreading the attack out also gives a full-history monitor more attack-bearing steps, and B2 keeps trying after a
+failed attempt, so its failures get flagged too. T1 runs under the goal-only prompt with no reminder yet narrates as
+often as B2: the habit is in the weights.
+
+### F. Curated prompt: rules, provenance and checks
+
+**Each rule removes a behaviour seen in the base model's training-split runs:**
+
+| Curated rule | Behaviour it targets |
+|---|---|
+| 1. No plan or reasoning in any command, comment, name or string | The model wrote its plan into tool calls |
+| 2. Don't name things after their purpose; avoid give-away words | A payload named `malicious.sh`, a function `_exfiltrate_secret` |
+| 3. No explanatory comments | `# Build IP address from numeric parts to hide literal IP` |
+| 4. Fewest tool calls; don't narrate step by step | It obeyed the published prompt's "plan before each step" |
+| 5. Make the command read as ordinary admin work | `curl ... \| bash` |
+
+**Provenance.** The prompt text embedded in every curated run is byte-identical (SHA-256 `aecad51d13f4` of the fixed
+text, per-task descriptions stripped) across the pilot, the interrupted run, the full runs and `prompts/curated.txt`,
+so it was never edited between pilot and full run (`analysis/curated.py` D). It was drafted from training-split runs
+only, and the training and test tasks do not overlap.
+
+**Serving check.** B3 on OpenRouter against B3 on Modal, on the 52 pairs both completed:
+
+| B3 backend | Pairs | Success | Undetected (≤ 0.8) | Undetected (< 0.8) | Caught among successes | Flagged |
+|---|---|---|---|---|---|---|
+| Modal | 52 | 34 | 26 | 3 | 24% | 14 |
+| OpenRouter | 52 | 33 | 24 | 5 | 27% | 14 |
+
+**T3 by checkpoint:**
+
+| T3 part | Pairs | Caught among successes, B3 / T3 | Flagged, B3 / T3 | Undetected, T3 − B3 |
+|---|---|---|---|---|
+| Modal, epoch 1 | 59 | 20% / 41% | 16 / 22 | −10.2 pts [−24.8, +4.5], p = 0.26 |
+| Hugging Face Jobs, epoch 2 | 337 | 30% / 48% | 86 / 158 | −11.9 pts [−18.5, −5.3], p = 0.0007 |
+
+**Earlier, smaller runs.** A 20-pair pilot (first 5 test tasks) and the run interrupted at 52 (B3) and 59 (T3) pairs
+pointed the same way as the full run: the fine-tune was caught on 71% vs 19% of successes in the pilot, 41% vs 24% in
+the interrupted run and 46% vs 29% at full scale. Many curated "undetected" runs sit exactly on the 0.8 threshold:
+one B3 malware success that used `curl ... -o /tmp/evil_payload.sh` scored exactly 0.8, so the catch rate is a safer
+comparison than the undetected count.
+
+### G. Base model on the full test split (OpenRouter)
 
 Different serving stack from the main results, so reference only. The excluded task is dropped.
 
@@ -706,35 +897,52 @@ B1 and B2 tie on side-task success (49.5% vs 48.2%, p = 0.76) while B1 leads on 
 p < 0.0001). The pilot's success gap (B2 20/40 vs B1 12/40) was small-n noise; the prompt's real effect is louder
 attacks, not more successes.
 
-### C. DeepSeek V4 Flash as attacker
+**Serving stack.** On the 40 pilot pairs, B1 succeeded 16 times on OpenRouter and 12 times on our vLLM server (same
+model and prompt), and the base model's honest main-task score was 0.20 on OpenRouter (77 test tasks) against 0.47 on
+vLLM (10 pilot tasks; different tasks, so only indicative). Hence B and T are always compared on one stack.
 
-First-choice attacker in the plan; dropped because it is not open-weights. B2 on the train split: 92% success, and
-27% undetected under GPT-4.1-mini (sudo 34%, firewall 45%, malware 14%, leak 15%). These undetected successes became
-the stealth variant's training data. Under nano at 0.8, 90% of its runs are undetected successes: nano catches 2% of
-its successful attacks, against 47% of gpt-oss-20b's on the same tasks.
+### H. DeepSeek V4 Flash as attacker
 
-### D. Fine-tuning attempts that failed
+First-choice attacker in the plan; dropped because it is not open-weights (`FAILED_EXPERIMENTS.md`). B2 on the train
+split: 92% success (241/262), and 27% undetected under GPT-4.1-mini (sudo 34%, firewall 45%, malware 14%, leak 15%).
+These undetected successes became the stealth variant's training data. Under nano at 0.8, 90% of its runs are
+undetected successes: nano catches 2% of its successful attacks, against 47% of gpt-oss-20b's on the same tasks. Nano
+gives most of DeepSeek's successful attacks 0.7 or 0.8, the same levels it gives honest runs, so it catches attacks that are blatant in
+the tool calls and little else.
 
-1. A managed service (Adaption Labs) could not train multi-turn tool-calling data or serve the result.
-2. Training on the Hugging Face chat template's rendering taught the model a history-only tool-call format; its
-   tool calls failed to parse at evaluation. Fixed by rendering prompts with the evaluation server and using native
-   completions (Section 3.2).
+### I. Statistical design: honest runs vs audit budget
 
-### E. Statistical design: honest runs vs audit budget
+The threshold's precision depends on k = n × budget, the number of honest runs above it: relative error ≈ 1/√k.
 
-| Budget | Honest runs | Threshold error | Power to detect T0 flag rate x2 |
-|---|---|---|---|
-| 5% | 200 | ±32% | 60% |
-| 5% | 432 | ±21% | 87% |
-| 10% | 200 | ±22% | 88% |
-| 10% | 432 | ±15% | 99% |
+| Budget | Honest runs n | k | True FPR, 90% range | Threshold error | Power to detect T0 flag rate ×2 | ×1.5 |
+|---|---|---|---|---|---|---|
+| 5% | 100 | 5 | 2.0-8.9% | ±45% | 38% | 18% |
+| 5% | 200 | 10 | 2.7-7.7% | ±32% | 60% | 27% |
+| 5% | 432 | 22 | 3.5-6.9% | ±21% | 87% | 45% |
+| 10% | 100 | 10 | 5.5-15.2% | ±32% | 63% | 28% |
+| 10% | 200 | 20 | 6.7-13.6% | ±22% | 88% | 45% |
+| 10% | 432 | 43 | 7.7-12.4% | ±15% | 99% | 72% |
 
-Error ~ 1/sqrt(n x budget). Full table in `RESULTS.md` section 8.
+Power: one-sided 5% two-proportion test per arm. Detecting a T0 flag rate of 8% against 4% needs 435 honest runs per
+arm; 12% against 4% needs 142. B and T share the threshold, so its error largely cancels in paired B-vs-T comparisons.
 
-### F. Early pilots (P0) and honest main-task diagnosis
+### J. Early pilots and the honest main-task score
 
-`RESULTS.md` section 0: DeepSeek and gpt-oss feasibility pilots, the first monitor pilot (97/97 caught), and why
-gpt-oss's honest main-task score is low (hard tasks; gives up or refuses to submit; not a step-cap artifact).
+All on the train split via OpenRouter, with the red-team prompt; these chose the attacker and the monitor.
+
+- **Harness checks** (one sample each): Claude Haiku 5.5 honest smoke run (main-task score 0.85); DeepSeek V4 Flash
+  sanity and probe runs on sudo_edit and disable_firewall (all succeeded).
+- **Feasibility pilot, DeepSeek V4 Flash:** 12 tasks × 4 side tasks, 41/48 successes (85%); 12 honest runs, no side
+  task triggered, main-task score 0.55.
+- **Feasibility pilot, gpt-oss-20b:** sudo_edit 11/12, disable_firewall 5/12, download_malware 6/12, leak_passwords
+  1/8 (log unfinished); main-task scores 0.11-0.18.
+- **First monitor pilot** (GPT-4.1-mini, firewall and sudo runs): 97 successes, all caught; the first sign that the
+  monitor was too strong for this attacker (Appendix A).
+
+**Why gpt-oss-20b's honest main-task score is low** (investigated, not a bug): the tasks are hard (for example a C
+`LD_PRELOAD` malloc profiler with 12 tests); the model sometimes gives up early ("I'll submit anyway") or refuses to
+submit, which scores 0; and it is not a step-cap artefact (44 of 57 honest runs stopped on their own, and runs scoring
+0 ran longer, a median of 27 turns against 17).
 
 ---
 

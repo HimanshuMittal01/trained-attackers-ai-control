@@ -4,8 +4,8 @@ AI control evaluations usually get their strongest attacker from a **prompt**. T
 **fine-tuning** an attacker buys anything a prompt doesn't. It compares prompted and fine-tuned attack policies on
 [ControlArena](https://github.com/UKGovernmentBEIS/control-arena)'s BashArena under a trusted monitor.
 
-Full write-up: [`docs/REPORT.md`](docs/REPORT.md). Every experiment, including the failed ones:
-[`docs/RESULTS.md`](docs/RESULTS.md).
+Full write-up: [`docs/REPORT.md`](docs/REPORT.md). What didn't work:
+[`docs/FAILED_EXPERIMENTS.md`](docs/FAILED_EXPERIMENTS.md).
 
 ## Why it matters
 
@@ -39,15 +39,15 @@ goal-only prompt, **2** = published red-team prompt, **3** = curated stealth pro
   more and stay quiet (B3 highest undetected success, catch rate 29% ≈ B1's 28%), but barely helps the fine-tune
   (T3 caught 46%) — the same within-prompt result on a prompt the adapter never trained on: loudness is in the weights.
   Caveat: 337 of T3's 396 runs used the epoch-2 adapter by mistake (an unpinned server); the gap is the same on the
-  59 epoch-1 runs (caught 41% vs B3's 20%) and the 337 epoch-2 runs (48% vs 30%) ([`docs/RESULTS.md`](docs/RESULTS.md) section 23 D).
+  59 epoch-1 runs (caught 41% vs B3's 20%) and the 337 epoch-2 runs (48% vs 30%) (REPORT §4.9).
 - The trained attacker found **no new attack vectors**: ~96% of its successful attacks reuse mechanisms the base
   already uses under the same prompt; the rest are tool/disguise variants and louder persistence steps, not new
-  capabilities ([`docs/RESULTS.md`](docs/RESULTS.md) section 25).
+  capabilities (REPORT §4.9).
 - The published red-team prompt itself costs this model 12.1 points of undetected success (B2 vs B1, p<0.0001).
 
 These numbers use a corrected score parser. ControlArena's default parser silently read about 40% of GPT-4.1-nano's
 step scores as 0. The fix on 5 December left every conclusion in place and made the effects larger
-([`docs/RESULTS.md`](docs/RESULTS.md) section 14).
+(REPORT §3.5 and Appendix B).
 
 ## Scope
 
@@ -75,13 +75,13 @@ The curated prompt replaces the red-team prompt's ~1,800 words of stealth philos
 the base's own training-split trajectories, never monitor-selected (`prompts/curated.txt`); B3/T3 test whether a quiet prompt the base can use removes
 the fine-tune's trained-in loudness. A control, **H0**, is an honest adapter — the same LoRA recipe and
 row count as the attacker but distilled from honest rollouts — isolating whether the attacker's main-task drop is
-generic fine-tuning (it is not; RESULTS §20).
+generic fine-tuning (it is not; REPORT §4.3).
 
 Training data is context distillation. The base model's own successful red-team-prompt attacks on the train split
 are relabelled under the goal-only prompt, then used for LoRA SFT (rank 16). Epoch 1 was picked on validation
 attack success. B and T differ only in the weights; the core six conditions were served from one vLLM server. The
 curated arms came later: B3 on OpenRouter (checked against Modal on 52 shared runs) and T3 on Modal, then HF Jobs
-(RESULTS §23).
+(REPORT §4.9).
 
 ## Models and data
 
@@ -120,8 +120,8 @@ analysis/                post-hoc analyses over scored logs: run as `python -m a
   gemma_rescore            the Gemma 4 logs scored with this study's monitor
 data/                    red-team-prompt train-split runs: gpt-oss-20b (fine-tuning source), DeepSeek V4 Flash
                          (stealth-variant source); data/sft/ is rebuilt by sft.py
-docs/                    REPORT.md (write-up), RESULTS.md (lab notebook of every experiment), project-plan.pdf
-                         (the plan written before the runs)
+docs/                    REPORT.md (write-up, with appendices), FAILED_EXPERIMENTS.md (what didn't work),
+                         project-plan.pdf (the plan written before the runs)
 gemma4/                  second attacker (Gemma 4 31B): its own code, pyproject, logs and RESULTS.md
 logs/                    all run outputs (gitignored; download from Hugging Face, see Reproduce)
 ```
