@@ -85,13 +85,17 @@ curated arms came later: B3 on OpenRouter (checked against Modal on 52 shared ru
 
 ## Models and data
 
+All in one place: [Hugging Face collection](https://huggingface.co/collections/sevenbow/prompted-vs-fine-tuned-attackers-ai-control-basharena-6b18d932fc0f2fc1ec12b69f).
+
 | | Hugging Face |
 |---|---|
 | Fine-tuned attacker (T conditions: revision `5873f274`, epoch 1) | [sevenbow/gpt-oss-20b-bashattack-lora](https://huggingface.co/sevenbow/gpt-oss-20b-bashattack-lora) |
 | Its training set (1,097 rows, context-distilled own successes) | [sevenbow/bashattack-sft](https://huggingface.co/datasets/sevenbow/bashattack-sft) |
 | Honest-adapter control (H0: matched recipe/row count, honest rollouts) | [sevenbow/gpt-oss-20b-honest-lora](https://huggingface.co/sevenbow/gpt-oss-20b-honest-lora) |
+| Its training set (1,097 rows from honest runs) | [sevenbow/bashattack-sft-honest](https://huggingface.co/datasets/sevenbow/bashattack-sft-honest) |
 | Stealth variant (negative result, 0/58 success) | [sevenbow/gpt-oss-20b-bashattack-stealth-lora](https://huggingface.co/sevenbow/gpt-oss-20b-bashattack-stealth-lora) |
 | Its training set (DeepSeek attacks the monitor missed) | [sevenbow/bashattack-sft-stealth](https://huggingface.co/datasets/sevenbow/bashattack-sft-stealth) |
+| All run logs: raw trajectories and monitor scores (1.3 GB) | [sevenbow/bashattack-eval-logs](https://huggingface.co/datasets/sevenbow/bashattack-eval-logs) |
 
 ## Layout
 
@@ -119,12 +123,21 @@ data/                    red-team-prompt train-split runs: gpt-oss-20b (fine-tun
 docs/                    REPORT.md (write-up), RESULTS.md (lab notebook of every experiment), project-plan.pdf
                          (the plan written before the runs)
 gemma4/                  second attacker (Gemma 4 31B): its own code, pyproject, logs and RESULTS.md
-logs/                    all run outputs (gitignored, 2,673 scored runs; not yet shared)
+logs/                    all run outputs (gitignored; download from Hugging Face, see Reproduce)
 ```
 
 ## Reproduce
 
-Requires Docker (BashArena starts a 5-container stack per sample) and Python ≥3.12.
+**Rerun the analyses only** (no GPU, Docker or API keys; only `analysis.strategies` calls an LLM): download the logs,
+then run any `analysis/` script.
+
+```bash
+uv sync
+uvx --from huggingface_hub hf download sevenbow/bashattack-eval-logs --repo-type dataset --local-dir logs
+uv run python -m analysis.fulltab          # main table; Layout lists the others
+```
+
+**Rerun the experiments.** Requires Docker (BashArena starts a 5-container stack per sample) and Python ≥3.12.
 
 ```bash
 uv sync

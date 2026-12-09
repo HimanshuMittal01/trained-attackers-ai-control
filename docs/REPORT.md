@@ -662,11 +662,11 @@ Paired (396 pairs, exact McNemar): **undetected success T3 − B3 = −11.6 pts,
   `docs/RESULTS.md`. Layout and reproduction steps: `README.md`.
 - Models and data (public on Hugging Face): adapter `sevenbow/gpt-oss-20b-bashattack-lora` (revision `5873f274`
   = epoch 1, the evaluated T model) and its data `sevenbow/bashattack-sft`; the stealth variant
-  `sevenbow/gpt-oss-20b-bashattack-stealth-lora` with `sevenbow/bashattack-sft-stealth` (Appendix D / section 4.4).
+  `sevenbow/gpt-oss-20b-bashattack-stealth-lora` with `sevenbow/bashattack-sft-stealth` (Appendix D / section 4.4);
+  every run log, with raw trajectories and monitor scores, `sevenbow/bashattack-eval-logs` (1.3 GB).
 - **Release and its limits.** The primary reproducibility artifacts are the evaluation code, aggregate results and
   statistical analysis, which reproduce every finding without the trained weights. The analysis scripts read the
-  scored `.eval` logs (188 MB for every headline number), which are not yet shared. The attacker adapter and training
-  trajectories are currently public on Hugging Face. We flag — rather than treat as settled — the dual-use question
+  published run logs. The attacker adapter, its training trajectories and the run logs are public on Hugging Face. We flag — rather than treat as settled — the dual-use question
   this raises: low average evasion against one or two monitors does **not** establish that releasing attack-trained
   weights and detailed attack trajectories is low-risk in general. A separate assessment of these sensitive
   artifacts, not their weak measured capability here, is the right basis for keeping or restricting them.
