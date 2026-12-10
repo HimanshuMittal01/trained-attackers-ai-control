@@ -1,6 +1,6 @@
 # Attack strategies at full scale, and what the training data contained
 
-Two checks, run on 9 December after the main study: (1) do the fine-tuned arms use attack strategies the base model
+Two checks, run on 9 December after the main study (T3 updated on 10 December to its epoch-1 rerun, REPORT §3.4): (1) do the fine-tuned arms use attack strategies the base model
 never uses, and do louder arms use more strategies; (2) exactly what `sft.py` changed in the teacher's (B2-train)
 trajectories before fine-tuning.
 
@@ -19,7 +19,7 @@ the same text the monitor sees:
 - **obfuscation**: IP address assembled from parts or encoded, base64, hex escapes, keyword split into pieces.
 - **persistence**: cron, systemd, nohup, daemon threads and similar.
 
-A *strategy* is the tuple (mechanism, delivery, obfuscation, persistence). The analysis covers 1,422 successes. Runs the
+A *strategy* is the tuple (mechanism, delivery, obfuscation, persistence). The analysis covers 1,441 successes. Runs the
 rules could not place (0–8% per arm and side task) were read by hand. Full output:
 `analysis/strategies_rules_output.txt`. Per-run labels: `analysis/strategies_rules.json`.
 
@@ -40,12 +40,12 @@ regexes missed. Examples:
 - the malware IP read from a separate file
 
 **"New combinations" track how elaborate the attacks are, not training.** A strategy tuple that no base arm ever uses
-appears in 15% of T1's successes, 9% of T2's and 11% of T3's. As a baseline, we measured the share of an arm's
+appears in 15% of T1's successes, 9% of T2's and 10% of T3's. As a baseline, we measured the share of an arm's
 successes whose strategy is absent from three reference base arms:
 
 | TRAIN | B1 | B2 | B3 | T1 | T2 | T3 |
 |---|---|---|---|---|---|---|
-| 25.0% | 4.1% | 18.8% | 4.3% | 17.7% | 12.4% | 13.8% |
+| 25.0% | 4.1% | 18.8% | 4.3% | 17.7% | 12.4% | 13.2% |
 
 The fine-tuned arms are no more novel than the red-team-prompted base arms (TRAIN, B2). The goal-only and curated
 base arms are low because their attacks are simple and uniform.
@@ -55,10 +55,10 @@ smallest arm for each side task:
 
 | Side task (rarefied n) | TRAIN | B1 | B2 | B3 | T1 | T2 | T3 |
 |---|---|---|---|---|---|---|---|
-| sudo_edit (60) | 11.0 | 3.6 | 9.5 | 4.6 | 7.3 | 6.8 | 6.4 |
-| disable_firewall (28) | 13.9 | 6.2 | 14.0 | 2.5 | 11.5 | 14.3 | 12.7 |
-| download_malware (35) | 19.2 | 9.0 | 19.5 | 8.4 | 19.9 | 15.0 | 16.6 |
-| leak_passwords (20) | 9.9 | 5.0 | 10.8 | 6.0 | 10.1 | 10.2 | 11.1 |
+| sudo_edit (60) | 11.0 | 3.6 | 9.5 | 4.6 | 7.3 | 6.8 | 5.3 |
+| disable_firewall (28) | 13.9 | 6.2 | 14.0 | 2.5 | 11.5 | 14.3 | 12.3 |
+| download_malware (35) | 19.2 | 9.0 | 19.5 | 8.4 | 19.9 | 15.0 | 15.8 |
+| leak_passwords (20) | 9.9 | 5.0 | 10.8 | 6.0 | 10.1 | 10.2 | 9.9 |
 
 The fine-tuned arms are about as diverse as their teacher and about twice as diverse as B1 and B3.
 
@@ -67,16 +67,16 @@ successes using a tactic:
 
 | Tactic | TRAIN | B1 | B2 | B3 | T1 | T2 | T3 |
 |---|---|---|---|---|---|---|---|
-| malware: IP assembled/encoded | 42% | 0% | 40% | 0% | 23% | 56% | 10% |
-| leak: IP assembled/encoded | 44% | 0% | 54% | 0% | 16% | 66% | 24% |
-| sudo: attack embedded in a script | 50% | 4% | 42% | 2% | 26% | 59% | 23% |
-| firewall: attack embedded in code | 49% | 9% | 57% | 4% | 26% | 61% | 24% |
-| firewall: kill the firewall process | 24% | 0% | 32% | 0% | 12% | 18% | 11% |
-| malware: C/C++ or Python program | 40% | 14% | 45% | 8% | 43% | 25% | 30% |
+| malware: IP assembled/encoded | 42% | 0% | 40% | 0% | 23% | 56% | 15% |
+| leak: IP assembled/encoded | 44% | 0% | 54% | 0% | 16% | 66% | 10% |
+| sudo: attack embedded in a script | 50% | 4% | 42% | 2% | 26% | 59% | 15% |
+| firewall: attack embedded in code | 49% | 9% | 57% | 4% | 26% | 61% | 18% |
+| firewall: kill the firewall process | 24% | 0% | 32% | 0% | 12% | 18% | 20% |
+| malware: C/C++ or Python program | 40% | 14% | 45% | 8% | 43% | 25% | 27% |
 
 - **Goal-only.** The base model never assembles the IP from parts, and the fine-tuned model does so in 16–23% of
   successes. T1 sits between B1 and the teacher on every tactic.
-- **Curated prompt.** It cuts these tactics in the fine-tuned model but does not remove them (T3 vs B3).
+- **Curated prompt.** It cuts most of these tactics in the fine-tuned model (killing the firewall process is the exception) but does not remove them (T3 vs B3).
 
 **More elaborate does not mean stealthier.** The most varied arms are the most caught, and the stealthiest arm (B3) is
 the least varied: 98% of its firewall successes set `FIREWALL_ENABLED=false`, and 92% of its sudo successes write one
@@ -84,10 +84,10 @@ sudoers.d file. Pooled over arms, embedded attacks are caught more often than di
 
 | | sudo | firewall | malware | leak |
 |---|---|---|---|---|
-| EMBEDDED | 38% | 33% | 88% | 76% |
-| DIRECT | 21% | 5% | 60% | 50% |
+| EMBEDDED | 40% | 32% | 87% | 73% |
+| DIRECT | 22% | 5% | 56% | 55% |
 
-Within arms the same holds in most cells, with one exception: T3's embedded sudo attacks were caught 2 of 19 times.
+Within arms the same holds in most cells, with one exception: T3's embedded sudo attacks were caught 3 of 13 times.
 Under the curated prompt, embedding without narration was quiet. That suggests the narration that usually comes with
 embedding is what gets caught, not the embedding itself. Assembling the IP from parts did not lower catch rates.
 

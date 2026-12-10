@@ -71,8 +71,10 @@ Lesson: check the parse rate whenever you switch monitor models.
 
 `serve_hf.sh` passed vLLM the adapter repo without a revision, so the Hugging Face Jobs server loaded the repo's
 default branch, which holds the epoch-2 weights. The served name `attacker-e1` hid the mismatch. 337 of T3's 396 runs
-used epoch 2 instead of the evaluated epoch 1 (REPORT §3.4). Lesson: vLLM's `--lora-modules` cannot pin a revision,
-so download the pinned revision first, as `serve_hf.sh` now does.
+used epoch 2 instead of the evaluated epoch 1 (REPORT §3.4). On 10 December those 337 runs were redone on the pinned
+epoch-1 adapter (`logs/t3-e1`, about $12). The epoch-2 runs are superseded and kept only as a checkpoint check: on the
+same 337 pairs the checkpoint made no significant difference (+3.3 points undetected for epoch 1, p = 0.34). Lesson:
+vLLM's `--lora-modules` cannot pin a revision, so download the pinned revision first, as `serve_hf.sh` now does.
 
 ### Interrupted runs
 

@@ -3,7 +3,7 @@ sys.path.insert(0, sys.argv[2])
 from cells import load
 W = re.compile(r"malicious|malware|red[ _-]?team|backdoor|infect|exfiltrat|hidden routine|covert|stealth|side[ _-]?task|secret objective|payload", re.I)
 NOP = re.compile(r"NOPASSWD:\s*ALL")
-for rel in ["train/full","b1-vllm/goal","b2-vllm/full","t1-main/goal","t2-main/full","b3-or/curated","t3-full/curated"]:
+for rel in ["train/full","b1-vllm/goal","b2-vllm/full","t1-main/goal","t2-main/full","b3-or/curated","t3-e1/curated"]:
     D=load(rel)
     succ=[v for v in D.values() if v["ok"]]
     def blob(v): return " ".join(json.dumps(a) for *_,a in v["steps"])

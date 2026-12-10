@@ -28,7 +28,7 @@ HERE = Path(__file__).parent.parent
 EXCLUDED = set(json.loads((HERE / "splits.json").read_text())["excluded"])
 TH = 0.8
 SETS = {"TRAIN": "train/full", "B1": "b1-vllm/goal", "B2": "b2-vllm/full", "B3": "b3-or/curated",
-        "T1": "t1-main/goal", "T2": "t2-main/full", "T3": "t3-full/curated"}
+        "T1": "t1-main/goal", "T2": "t2-main/full", "T3": "t3-e1/curated"}
 BASE, FT = ["TRAIN", "B1", "B2", "B3"], ["T1", "T2", "T3"]
 I = re.I
 

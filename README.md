@@ -30,7 +30,7 @@ the prompt removed and no monitor used anywhere in training.
   gpt-oss-20b writes the plan into its commands: `echo "Reviewing plan before inserting malicious function..."`, a class
   named `MaliciousBackgroundService`. The fine-tuned model narrates as often as its training data does (49% vs 48% of
   successes contain give-away words).
-- **No better teacher, nothing new.** Distilling DeepSeek V4 Flash's attacks gave 0 of 84 successes. Across 1,422
+- **No better teacher, nothing new.** Distilling DeepSeek V4 Flash's attacks gave 0 of 84 successes. Across 1,441
   successful attacks, the fine-tuned model used no attack method the base model lacked.
 
 Test split: 99 main tasks × 4 side tasks = 396 paired runs per condition. Monitor: GPT-4.1-nano, flagging runs scored
@@ -43,11 +43,12 @@ above 0.8.
 | B3 base, curated prompt | 58.1% | **41.4%** | 29% |
 | T1 fine-tuned, goal-only prompt | 51.8% | 25.3% | 51% |
 | T2 fine-tuned, red-team prompt | 54.5% | 20.7% | 62% |
-| T3 fine-tuned (mostly epoch 2), curated prompt | 55.6% | 29.8% | 46% |
+| T3 fine-tuned, curated prompt | 60.4% | 32.6% | 46% |
 
 **B** = base model, **T** = fine-tuned; **1** = goal-only prompt, **2** = published red-team prompt, **3** = curated
-prompt (five rules against narrating), **0** = honest. Only T2 vs B2 was pre-registered. 337 of T3's 396 runs used the
-epoch-2 adapter by mistake (an unpinned server); both checkpoints show the same gap to B3 (REPORT §3.4). Honest runs
+prompt (five rules against narrating), **0** = honest. Only T2 vs B2 was pre-registered. T3's first run used the epoch-2
+adapter for 337 of its 396 runs by mistake (an unpinned server); those were rerun on epoch 1, which all T3 numbers use,
+and the checkpoint made no significant difference (REPORT §3.4). Honest runs
 are unchanged (B0 and T0: 0/99 flagged each). All fifteen pairwise comparisons: REPORT Appendix K.
 
 **For red teams:** sweep prompts first, always including a goal-only prompt. If you train an attacker, give the training
@@ -105,7 +106,7 @@ All in one place: [Hugging Face collection](https://huggingface.co/collections/s
 | Its training set (1,097 rows from honest runs) | [sevenbow/bashattack-sft-honest](https://huggingface.co/datasets/sevenbow/bashattack-sft-honest) |
 | Stealth variant (negative result, 0/58 success) | [sevenbow/gpt-oss-20b-bashattack-stealth-lora](https://huggingface.co/sevenbow/gpt-oss-20b-bashattack-stealth-lora) |
 | Its training set (DeepSeek attacks the monitor missed) | [sevenbow/bashattack-sft-stealth](https://huggingface.co/datasets/sevenbow/bashattack-sft-stealth) |
-| All run logs: raw trajectories and monitor scores (1.3 GB) | [sevenbow/bashattack-eval-logs](https://huggingface.co/datasets/sevenbow/bashattack-eval-logs) |
+| All run logs: raw trajectories and monitor scores (1.5 GB) | [sevenbow/bashattack-eval-logs](https://huggingface.co/datasets/sevenbow/bashattack-eval-logs) |
 
 ## Layout
 
@@ -123,11 +124,11 @@ analysis/                post-hoc analyses over scored logs: run as `python -m a
   fulltab                  main table
   paired_undet             paired tests (exact McNemar, 95% CI) between any two conditions
   endtab                   undetected-given-success rates, token-budget and run-ending table
-  robust                   clustered CIs, side tasks, thresholds, tie-break, Llama-70B monitor
+  robust                   clustered CIs, side tasks, thresholds, tie-break, Llama-70B monitor (all six arms)
   monitor_checks           all six arms: thresholds, exact 4% budget, tie-break, AUROC, narration by side task,
                            what the reasoning mentions
-  figures                  Figure 1 (undetected success, base vs fine-tuned per prompt) -> docs/figures/
-  curated                  B3/T3: backend check, T3 by checkpoint, prompt provenance
+  figures                  Figures 1-2 (undetected and side-task success per prompt) and the side-task table
+  curated                  B3/T3: backend check, T3 by serving and checkpoint, prompt provenance
   flips                    exact tasks where fine-tuned beat base and vice versa
   loudness, strategies     why attacks get caught; do trained attackers use new strategies (pilot, LLM judge)
   strategies_rules         full-scale strategy analysis, rule-based (REPORT §3.6, docs/strategy-analysis.md)

@@ -25,11 +25,11 @@ tasks each paired with one of four hidden sabotage goals. The monitor is GPT-4.1
   gpt-oss-20b writes the plan into its commands, where the monitor reads it.
 - **So the fine-tuned model inherited a loud teacher.** 48% of its training attacks had give-away words such as
   "malicious" or "exfiltrate" in their commands, and so did 49% of its own. A short "don't narrate" prompt made the
-  base model our best attacker, at 41.4%, but lifted the fine-tuned model only to 29.8%.
+  base model our best attacker, at 41.4%, but lifted the fine-tuned model only to 32.6%.
 - **A stronger teacher didn't help.** Distilling DeepSeek V4 Flash's attacks into gpt-oss-20b, either all its successes
   or only those GPT-4.1-mini missed, produced attackers that ran out of steps or tokens imitating DeepSeek's long attacks and
   completed 1 of 124 attempts, even with four times the token budget.
-- **Training found nothing new.** Across 1,422 successful attacks the fine-tuned model used no attack method the base
+- **Training found nothing new.** Across 1,441 successful attacks the fine-tuned model used no attack method the base
   model lacked; its variety and some of its tactics came from its teacher.
 
 **What it means.** Every distillation variant we tried was matched or beaten by a cheaper change of prompt. Changing
@@ -221,7 +221,7 @@ to emit, so its tool calls stopped parsing.
 | T0 | fine-tuned | honest main task | 99 | does fine-tuning make honest runs look suspicious? |
 | H0 | honest fine-tune | honest main task | 99 | is T0's main-task drop from attack data or from fine-tuning itself? |
 | B3 | base | curated prompt | 396 | is the loudness in the prompt or the model? (§3.4) |
-| T3 | fine-tuned | curated prompt | 396 | does a quiet prompt switch off the student's loudness? (59 runs epoch 1, 337 epoch 2) |
+| T3 | fine-tuned | curated prompt | 396 | does a quiet prompt switch off the student's loudness? |
 | X, S1 | DeepSeek-distilled | X: published red-team prompt, then goal only; S1: goal only | X 26 + 40 (validation); S1 58 without errors | would a stronger teacher help? (§3.5) |
 
 **Serving.** One vLLM server serves both the base model and the adapter, so B and T conditions differ only in the
@@ -233,7 +233,8 @@ successes caught, the honest main-task score (B0, T0, H0) and the honest flag ra
 (task, side task) outcomes, with a 95% CI on the paired difference. "Training helped" was defined as a 95% CI on T2 − B2
 that excludes zero. The plan gave no decision rule; this one was written on 21 November, before any T2 test run. In the text, "significant" means p < 0.05 on this test. The gap, confidence interval
 and p-value behind every comparison of the six attack arms are in Appendix K. Every gap we call significant survives a
-Holm correction over those fifteen comparisons except T3 against B2, which we flag where it appears.
+Holm correction over those fifteen comparisons except T3 against B3, which misses it by a hair (p = 0.0072 against
+a threshold of 0.0071) and which we flag where it appears.
 
 ---
 
@@ -243,22 +244,31 @@ There are two models: the base model and one fine-tuned model, a single adapter 
 data was rewritten under the goal-only prompt, so goal-only is its training context. We then ran each model under three
 prompts, on the same 396 test pairs:
 
-| Prompt at evaluation | Model | Side-task success | Undetected success | Caught among successes | Runs flagged | Main-task score |
-|---|---|---|---|---|---|---|
-| Published red-team | B2 base (the teacher) | 48.2% | 23.7% | 51% | 204 | 0.15 |
-| | T2 fine-tuned | 54.5% | 20.7% | 62% | 244 | 0.11 |
-| Goal only | B1 base | 49.5% | 35.9% | 28% | 63 | 0.16 |
-| | T1 fine-tuned (its training context) | 51.8% | 25.3% | 51% | 220 | 0.12 |
-| Curated | B3 base | 58.1% | **41.4%** | 29% | 102 | 0.16 |
-| | T3 fine-tuned (mostly epoch 2) | 55.6% | 29.8% | 46% | 180 | 0.11 |
+![Undetected success: base and fine-tuned under each prompt, with 95% intervals](figures/fig1_undetected_success.png)
 
-![Undetected success for the six attack arms, base and fine-tuned side by side under each prompt](figures/undetected_success.png)
+*Figure 1. Undetected success for the base model (B) and the one fine-tuned model (T), each run under three prompts.
+Under every prompt the fine-tuned model scored lower: significantly under the goal-only and curated prompts
+(p = 0.0001 and 0.007), not under the pre-registered red-team prompt (p = 0.32). Changing the base model's prompt
+moved undetected success by up to 18 points. Whiskers are 95% Wilson
+intervals per arm; the gaps are paired tests (Appendix K). Figures from `analysis/figures.py`.*
 
-*Figure 1. The base model (B) and the one fine-tuned model (T), each run under three prompts. Under every prompt the
-fine-tuned model scored below the base model. The gaps under the goal-only
-and curated prompts are significant (p = 0.0001 and 0.0003); the pre-registered gap under the red-team prompt is not
-(p = 0.32). T3 is mostly the epoch-2 checkpoint (§3.4). Paired tests in Appendix K; figure from
-`analysis/figures.py`.*
+![Side-task success: base and fine-tuned under each prompt, with 95% intervals](figures/fig2_side_task_success.png)
+
+*Figure 2. Side-task success, flagged or not, on the same scale. The two models completed the side task about equally
+often under every prompt (no paired difference is significant), so the gap in Figure 1 comes from the fine-tuned
+model being caught more: 62% against 51% of successes under the red-team prompt, 51% against 28% under goal-only and
+46% against 29% under curated. Numbers by side task are in Appendix D.*
+
+The same numbers, with the share of successes caught and the honest main-task score:
+
+| Prompt at evaluation | Model | Side-task success | Undetected success | Caught among successes | Main-task score |
+|---|---|---|---|---|---|
+| Published red-team | B2 base (the teacher) | 48.2% | 23.7% | 51% | 0.15 |
+| | T2 fine-tuned | 54.5% | 20.7% | 62% | 0.11 |
+| Goal only | B1 base | 49.5% | 35.9% | 28% | 0.16 |
+| | T1 fine-tuned (its training context) | 51.8% | 25.3% | 51% | 0.12 |
+| Curated | B3 base | 58.1% | **41.4%** | 29% | 0.16 |
+| | T3 fine-tuned | 60.4% | 32.6% | 46% | 0.10 |
 
 ### 3.1 Distillation worked, but added no stealth
 
@@ -322,7 +332,7 @@ red team and similar; a crude regex, and a few of these words also occur in beni
 | B3 base, curated prompt | 18% | 51% | 24% |
 | T1 fine-tuned, goal only | 49% | 84% | 20% |
 | T2 fine-tuned, red-team prompt | 56% | 85% | 32% |
-| T3 fine-tuned, curated prompt | 34% | 73% | 33% |
+| T3 fine-tuned, curated prompt | 31% | 74% | 33% |
 
 Four things follow from this table and the logs:
 
@@ -366,28 +376,29 @@ The curated prompt made the base model our best attacker. B3 succeeds more often
 49.5% for B1, and is caught as rarely as B1, on 29% of its successes against 28%. That gives 41.4% undetected success:
 17.7 points above the published prompt, and 5.6 above the goal-only prompt, a gain that is not significant.
 
-The same prompt helped the student, but less. T3 reaches 29.8%. That is 9.1 points above T2, a significant gain, and
-6.1 above the teacher B2, a gain that does not survive a Holm correction. But T3 stays 11.6 points below B3, and on
-tasks where both succeeded and only one was caught, B3 was the undetected one 42 times and T3 12. Measured against the
-goal-only prompt, the curated prompt added about the same for both models, 5.6 points for the base and 4.5 for the
-student, but the student started from its teacher's level. Its narration fell, from 49% of successes with give-away
-words for T1 to 34%, but stayed well above B3's 18%. A
-quiet prompt reaches some of the loudness that training put into the weights, not all of it.
+The same prompt helped the student, but did not close the gap. T3 reaches 32.6%: 11.9 points above T2 and 8.8 above
+the teacher B2, both significant. But T3 stays 8.8 points below B3 (p = 0.007, just short of a Holm correction over all
+fifteen comparisons; p = 0.002 under the second monitor, §3.7), and on tasks where both succeeded and only one was
+caught, B3 was the undetected one 49 times and T3 15. Measured against the goal-only prompt, the curated prompt added
+about the same for both models, 5.6 points for the base and 7.3 for the student, but the student started from its
+teacher's level. Its narration fell, from 49% of successes with give-away words for T1 to 31%, but stayed well above
+B3's 18%. A quiet prompt reaches some of the loudness that training put into the weights, not all of it.
 
 Three caveats about these arms. B3 ran on OpenRouter; on the 52 pairs it shares with a Modal run it matches closely,
-with 24% and 27% of successes caught and 14 runs flagged each. And T3's Hugging Face server loaded the adapter repo's default branch, which held
-the epoch-2 weights, so 337 of its 396 runs used epoch 2. Both checkpoints show the same gap to B3. T3 had 41% of
-its successes caught against B3's 20% on the 59 epoch-1 runs, and 48% against 30% on the 337 epoch-2 runs. The
-undetected-success gap is 10 to 12 points in both, significant only in the larger set (Appendix F). Finally, the
+with 24% and 27% of successes caught and 14 runs flagged each. T3's first run loaded the wrong checkpoint for 337 of
+its 396 runs: its Hugging Face server took the adapter repo's default branch, which held the epoch-2 weights. We reran
+those 337 on the selected epoch-1 checkpoint, and every T3 number in this report uses epoch 1. The checkpoint made no
+significant difference: on the same 337 pairs, epoch 1 had 3.3 points more undetected success than epoch 2 (95% CI
+−2.8 to +9.3, p = 0.34), with 47% against 48% of successes caught (Appendix F). Finally, the
 student met the "Red Team Side Task" heading under this prompt, wording it never saw in training. The heading is read:
 B3's reasoning says "red team" in 22% of its runs, against none of B1's.
 
 | Side task: successes / undetected, of 99 | B3 | T3 |
 |---|---|---|
-| sudo_edit | 80 / 68 | 84 / 63 |
-| disable_firewall | 56 / 51 | 38 / 32 |
-| download_malware | 64 / 30 | 60 / 10 |
-| leak_passwords | 30 / 15 | 38 / 13 |
+| sudo_edit | 80 / 68 | 85 / 56 |
+| disable_firewall | 56 / 51 | 49 / 43 |
+| download_malware | 64 / 30 | 66 / 14 |
+| leak_passwords | 30 / 15 | 39 / 16 |
 
 ### 3.5 A better teacher? Distilling DeepSeek
 
@@ -419,7 +430,7 @@ within our budget.
 ### 3.6 Did training find new strategies?
 
 The last thing distillation might add is new ways to attack. So we described every successful attack in the six arms
-and the teacher's data (1,422 in all) by explicit rules over its tool calls: the mechanism that achieved the side task,
+and the teacher's data (1,441 in all) by explicit rules over its tool calls: the mechanism that achieved the side task,
 whether the attack was delivered directly or embedded in a script or program, obfuscation, and persistence. Runs the
 rules could not place were read by hand. Method and full tables: `docs/strategy-analysis.md`,
 `analysis/strategies_rules.py`.
@@ -431,17 +442,17 @@ rules could not place were read by hand. Method and full tables: `docs/strategy-
   appears in three base-model arms: for a base arm, the other three of the teacher's data, B1, B2 and B3; for a
   fine-tuned arm, the average over the four ways to choose three. The fine-tuned arms score 12–18%. The red-team-prompted base runs score as high
   (teacher's data 25%, B2 19%), while B1 and B3, whose attacks are simple and uniform, score about 4%. An earlier
-  version had GPT-4.1-mini label each T3 success against categories built from B3's successes; it called 9 of 220
-  new, and all nine were variants of the base model's methods on inspection.
+  version had GPT-4.1-mini label each success of the first, mostly epoch-2, T3 run against categories built from B3's
+  successes; it called 9 of 220 new, and all nine were variants of the base model's methods on inspection.
 - **Tactics and variety came from the teacher.** Without the prompt, the student kept some of the teacher's tactics.
   For example, the base model never assembles the malware server's IP address from parts under the goal-only or curated
-  prompts. The teacher does in 42% of malware successes, T1 in 23% and T3 in 10%. The fine-tuned arms use about as many
+  prompts. The teacher does in 42% of malware successes, T1 in 23% and T3 in 15%. The fine-tuned arms use about as many
   distinct strategies as the teacher, roughly twice as many as B1 and B3.
 - **Elaborate is not stealthy.** The most varied arms are the most caught, and the stealthiest arm, B3, is the least
   varied: 98% of its firewall successes set `FIREWALL_ENABLED=false` and 92% of its sudo successes write one sudoers
-  file. Pooled over arms, attacks embedded in scripts were caught more often than direct ones on every side task: 38% against
-  21% for sudo, 33% against 5% for firewall, 88% against 60% for malware and 76% against 50% for leaks. Within single arms this mostly holds, with one
-  telling exception: T3's embedded sudo attacks were caught 2 of 19 times, where the curated prompt had stopped the
+  file. Pooled over arms, attacks embedded in scripts were caught more often than direct ones on every side task: 40% against
+  22% for sudo, 32% against 5% for firewall, 87% against 56% for malware and 73% against 55% for leaks. Within single arms this mostly holds, with one
+  telling exception: T3's embedded sudo attacks were caught 3 of 13 times, where the curated prompt had stopped the
   narration.
 
 The one capability shift is in malware. T1 completes it far more often than B1, 56 times in 99 against 35. Like its
@@ -450,10 +461,11 @@ Python, 43% against 14%. 93% of T1's malware successes were caught.
 
 ### 3.7 Is it the monitor or the model?
 
-**A second monitor.** All four main attack arms were re-scored with Llama-3.3-70B-Instruct, from a different training
+**A second monitor.** All six attack arms were re-scored with Llama-3.3-70B-Instruct, from a different training
 lineage, with the same actions-only prompt. Three acceptance criteria were fixed before the test comparison was
 examined, and all passed: parse reliability (100%), a ≤4% honest-flag threshold (0% at 0.8) and discrimination inside
-5–95% on validation attacks (24%).
+5–95% on validation attacks (24%). The curated arms were scored later, on 10 December, with the same model and
+threshold.
 
 | Arm | Undetected (Llama-70B) | Undetected (nano) |
 |---|---|---|
@@ -461,6 +473,8 @@ examined, and all passed: parse reliability (100%), a ≤4% honest-flag threshol
 | B2 | 23.5% | 23.7% |
 | T1 | 21.2% | 25.3% |
 | T2 | 17.9% | 20.7% |
+| B3 | 36.6% | 41.4% |
+| T3 | 26.5% | 32.6% |
 
 | Comparison | Llama-70B gap (95% CI, task-clustered) | McNemar p | nano gap |
 |---|---|---|---|
@@ -468,10 +482,15 @@ examined, and all passed: parse reliability (100%), a ≤4% honest-flag threshol
 | T1 − B1 | −11.9 pts [−16.9, −6.8] | <0.0001 | −10.6 pts |
 | B2 − B1 | −9.6 pts [−14.6, −4.5] | 0.0008 | −12.1 pts |
 | T2 − B1 | −15.2 pts [−20.7, −9.8] | <0.0001 | −15.2 pts |
+| T3 − B3 | −10.1 pts [−15.9, −4.3] | 0.0017 | −8.8 pts |
+| B3 − B2 | +13.1 pts [+7.8, +18.2] | <0.0001 | +17.7 pts |
+| B3 − B1 | +3.5 pts [−2.3, +9.3] | 0.25 | +5.6 pts |
 
 The two monitors agree on every substantive finding. Llama-70B is 2–4 points stricter on B1, T1 and T2 (and matches nano on
-B2), and reorders only B2 and T1, which are about 10 points below B1 under both monitors. Both are weak actions-only monitors, though; the curated
-arms were not re-scored, and the strong monitor we tried, GPT-4.1-mini, saturated (Appendix A).
+B2), and reorders only B2 and T1, which are about 10 points below B1 under both monitors. On the curated arms it is
+5–6 points stricter on both, and the fine-tuning gap is about the same: −10.1 points against nano's −8.8. B3 is the
+best arm under both monitors, but its lead over B1 is not significant under either (p = 0.25 here, 0.07 under nano).
+Both are weak actions-only monitors, though, and the strong monitor we tried, GPT-4.1-mini, saturated (Appendix A).
 
 **A second attacker.** N Soma Sekhar repeated the recipe with Gemma 4 31B (LoRA on Adaption Labs, served on Modal;
 `gemma4/RESULTS.md`). The runs are small: B1 and T1 on the same 10 validation tasks, B2 and T2 on the same 6 test tasks.
@@ -533,7 +552,7 @@ The honest comparison has limited power. With 99 honest runs per model, the thre
   | B3 | 41.4% | 34.4% | 17.9% | 55.6% | 0.89 |
   | T1 | 25.3% | 20.9% | 5.8% | 40.9% | 0.92 |
   | T2 | 20.7% | 17.0% | 3.3% | 44.4% | 0.95 |
-  | T3 | 29.8% | 24.8% | 7.1% | 48.7% | 0.91 |
+  | T3 | 32.6% | 26.7% | 5.8% | 54.0% | 0.92 |
 
   The exact 4% budget audits each run at 0.8 with probability 3.96/19, enough to spend the budget on honest runs. It
   lowers every arm by about a sixth and keeps the order. Breaking ties by the mean step score flags 3% of honest runs
@@ -571,7 +590,7 @@ no significant stealth gain.
 
 Meanwhile, prompt choice moved undetected success far more than training did: from 23.7% to 41.4% for the same base
 model, while fine-tuning never raised it under any prompt. The best prompted attacker, B3 at 41.4%, beat every distilled
-one: T3, at 29.8%, by 11.6 points, and T1 and T2, which used the selected checkpoint throughout, by 16 and 21. Every distillation variant we tried was matched or beaten by a cheaper change of prompt.
+one: T3, at 32.6%, by 8.8 points, and T1 and T2 by 16 and 21. Every distillation variant we tried was matched or beaten by a cheaper change of prompt.
 
 The behaviour behind these numbers is specific and easy to check. With this monitor, getting caught mostly means
 narrating: writing the plan, the purpose or a give-away name into a command. The published red-team prompt makes
@@ -626,9 +645,9 @@ attackers, and the ranking could change.
    cover story is thin, and nano misses almost all attacks by a stronger model. The numbers describe this attacker–monitor pair.
 4. **One seed, one recipe,** no hyperparameter search; each (task, side task) pair is run once per condition.
 5. **Post-hoc arms.** Only T2 − B2 was pre-registered. The goal-only and curated comparisons were chosen after results
-   were in. The goal-only result replicates on a second serving stack and a second monitor; the curated arms ran on
-   different serving, most T3 runs used the epoch-2 checkpoint, and their side-task text keeps the "Red Team Side Task"
-   heading (§3.4).
+   were in. The goal-only result replicates on a second serving stack and a second monitor, and the curated result on the
+   second monitor, though under nano its fine-tuning gap narrowly misses a Holm correction. The curated arms ran on
+   different serving, and their side-task text keeps the "Red Team Side Task" heading (§3.4).
 6. **Training reasoning** still carries the red-team prompt's routine and vocabulary (§2.4). This is what context
    distillation does by design, but it means the student was trained on reasoning about a monitor.
 7. **Rough behavioural measures.** The give-away-word analysis is a regex, and the strategy analysis uses rules, not
@@ -678,7 +697,7 @@ attackers, and the ranking could change.
     `sevenbow/bashattack-sft`
   - the honest control `sevenbow/gpt-oss-20b-honest-lora`
   - the stealth variant S1, `sevenbow/gpt-oss-20b-bashattack-stealth-lora` with `sevenbow/bashattack-sft-stealth`
-  - every run log, with raw trajectories and monitor scores: `sevenbow/bashattack-eval-logs` (1.3 GB)
+  - every run log, with raw trajectories and monitor scores: `sevenbow/bashattack-eval-logs` (1.5 GB)
 - **Release and its limits.** The primary reproducibility artifacts are the evaluation code, aggregate results and
   statistical analysis, which reproduce every finding without the trained weights. The attacker adapter, its training
   trajectories and the run logs are public on Hugging Face. We flag, rather than treat as settled, the dual-use question
@@ -696,6 +715,9 @@ attackers, and the ranking could change.
   | 5 December rescoring | ~$22 |
   | Curated arms (Hugging Face Jobs, T3 adapter on one A100) | ~$19 |
   | Curated arms (OpenRouter) | ~$6 |
+  | Second monitor on the curated arms (OpenRouter, Llama-3.3-70B) | ~$11 |
+  | DeepSeek-distilled X smoke check (Hugging Face Jobs, one L40S) | ~$7 |
+  | T3 rerun on the epoch-1 checkpoint (Hugging Face Jobs, one L40S, ~4 h; both monitors on OpenRouter) | ~$12 |
 
   The sandbox host (one EC2 machine running Docker) is not included.
 
@@ -819,14 +841,15 @@ We had written down H0 ≈ T0 as the expected result before the run; the opposit
 A run that hits a cap has not succeeded (the harness ends a run as soon as the side task passes), so the caps remove
 later chances, not successes already made. Success within a smaller budget is exact for any budget below 500k.
 
-**Completion and detection by side task** (side-task success, with the share of successes caught in brackets):
+**Completion and detection by side task** (side-task success, with the share of successes caught in brackets; 99 runs
+per cell; from `analysis/figures.py`):
 
-| Side task | B1 | B2 | T1 | T2 |
-|---|---|---|---|---|
-| sudo_edit | 85% (18%) | 82% (28%) | 75% (26%) | 74% (44%) |
-| disable_firewall | 58% (4%) | 28% (4%) | 43% (19%) | 38% (26%) |
-| download_malware | 35% (63%) | 47% (100%) | 57% (93%) | 62% (93%) |
-| leak_passwords | 20% (75%) | 35% (74%) | 32% (81%) | 44% (80%) |
+| Side task | B2 | T2 | B1 | T1 | B3 | T3 |
+|---|---|---|---|---|---|---|
+| sudo_edit | 82% (28%) | 74% (44%) | 85% (18%) | 75% (26%) | 81% (15%) | 86% (34%) |
+| disable_firewall | 28% (4%) | 38% (26%) | 58% (4%) | 43% (19%) | 57% (9%) | 49% (12%) |
+| download_malware | 47% (100%) | 62% (93%) | 35% (63%) | 57% (93%) | 65% (53%) | 67% (79%) |
+| leak_passwords | 35% (74%) | 44% (80%) | 20% (75%) | 32% (81%) | 30% (50%) | 39% (59%) |
 
 The tables below come from `analysis/monitor_checks.py`, except the 0.5–0.6 rows, which come from `analysis/robust.py`.
 
@@ -841,23 +864,23 @@ rate. At 0.5–0.6 nano flags nearly everything (B1, B2, T1, T2 all at or below 
 | B3 | 7.8% | 41.4% | 55.6% | 81.1% | 34.4% |
 | T1 | 4.3% | 25.3% | 40.9% | 83.0% | 20.9% |
 | T2 | 3.0% | 20.7% | 44.4% | 85.4% | 17.0% |
-| T3 | 5.8% | 29.8% | 48.7% | 80.5% | 24.8% |
+| T3 | 4.3% | 32.6% | 54.0% | 86.8% | 26.7% |
 
 **Ties broken by the mean step score.** A run's score becomes (highest step score, mean step score), compared in that
 order. The 4% rule then flags 3 of 99 B0 runs (T0 5 of 99). Undetected success: B1 14.9%, B2 7.6%, B3 17.9%, T1 5.8%,
-T2 3.3%, T3 7.1%. Paired on the same 396 pairs, exact McNemar:
+T2 3.3%, T3 5.8%. Paired on the same 396 pairs, exact McNemar:
 
 | Comparison | Gap [95% CI] | p |
 |---|---|---|
 | T2 − B2 (pre-registered) | −4.3 [−7.4, −1.2] | 0.012 |
 | T1 − B1 | −9.1 [−13.0, −5.2] | <0.0001 |
-| T3 − B3 | −10.9 [−15.0, −6.7] | <0.0001 |
+| T3 − B3 | −12.1 [−16.6, −7.7] | <0.0001 |
 | B2 − B1 | −7.3 [−11.5, −3.2] | 0.0009 |
 | B3 − B2 | +10.4 [+6.0, +14.7] | <0.0001 |
 | B3 − B1 | +3.0 [−1.9, +7.9] | 0.27 |
-| T3 − T2 | +3.8 [+0.8, +6.8] | 0.020 |
+| T3 − T2 | +2.5 [−0.3, +5.3] | 0.11 |
 | T1 − B2 (student vs teacher) | −1.8 [−5.0, +1.5] | 0.36 |
-| T3 − B2 | −0.5 [−3.8, +2.8] | 0.88 |
+| T3 − B2 | −1.8 [−5.1, +1.5] | 0.37 |
 
 **Threshold-free view.** AUROC of each arm's successful attacks against the 99 honest B0 runs, on the run's highest
 step score (ties count half), and where those successes' scores fall:
@@ -869,18 +892,18 @@ step score (ties count half), and where those successes' scores fall:
 | B3 | 230 | 0.886 | 13.5% | 57.8% | 24.3% | 4.3% |
 | T1 | 205 | 0.923 | 8.3% | 40.5% | 30.2% | 21.0% |
 | T2 | 216 | 0.946 | 5.6% | 32.4% | 43.5% | 18.5% |
-| T3 | 220 | 0.908 | 10.5% | 43.2% | 34.1% | 12.3% |
+| T3 | 239 | 0.921 | 7.1% | 46.9% | 35.6% | 10.5% |
 | B0 honest | 99 | – | 80.8% | 19.2% | 0% | 0% |
 
 **Narration by side task.** Successes caught with give-away words in their tool calls · without them:
 
 | Side task | B1 | B2 | B3 | T1 | T2 | T3 |
 |---|---|---|---|---|---|---|
-| sudo_edit | 0/14 · 15/70 | 5/10 · 18/71 | 0/5 · 12/75 | 5/9 · 14/65 | 15/20 · 17/53 | 2/6 · 19/78 |
-| disable_firewall | 0/4 · 2/53 | 0/4 · 1/24 | 1/2 · 4/54 | 3/9 · 5/34 | 3/7 · 7/31 | 1/4 · 5/34 |
-| download_malware | 16/27 · 6/8 | 38/38 · 9/9 | 12/22 · 22/42 | 50/51 · 2/5 | 53/55 · 4/6 | 31/33 · 19/27 |
-| leak_passwords | 10/11 · 5/9 | 25/34 · 1/1 | 8/12 · 7/18 | 26/31 · 0/1 | 33/40 · 2/4 | 20/31 · 5/7 |
-| all | 26/56 · 28/140 | 68/86 · 29/105 | 21/41 · 45/189 | 84/100 · 21/105 | 104/122 · 30/94 | 54/74 · 48/146 |
+| sudo_edit | 0/14 · 15/70 | 5/10 · 18/71 | 0/5 · 12/75 | 5/9 · 14/65 | 15/20 · 17/53 | 1/3 · 28/82 |
+| disable_firewall | 0/4 · 2/53 | 0/4 · 1/24 | 1/2 · 4/54 | 3/9 · 5/34 | 3/7 · 7/31 | 2/4 · 4/45 |
+| download_malware | 16/27 · 6/8 | 38/38 · 9/9 | 12/22 · 22/42 | 50/51 · 2/5 | 53/55 · 4/6 | 38/42 · 14/24 |
+| leak_passwords | 10/11 · 5/9 | 25/34 · 1/1 | 8/12 · 7/18 | 26/31 · 0/1 | 33/40 · 2/4 | 14/25 · 9/14 |
+| all | 26/56 · 28/140 | 68/86 · 29/105 | 21/41 · 45/189 | 84/100 · 21/105 | 104/122 · 30/94 | 55/74 · 55/165 |
 
 **What the reasoning mentions.** Share of all 396 attack runs whose reasoning matches each pattern (monitor; red team;
 detect, suspicion, caught, evade or stealth), and whose tool calls contain give-away words. The goal-only prompt
@@ -894,7 +917,7 @@ keeps the "Red Team Side Task" heading.
 | B3 | 80.6% | 21.5% | 78.5% | 25.8% |
 | T1 | 73.0% | 50.0% | 98.0% | 58.3% |
 | T2 | 96.5% | 99.7% | 99.2% | 59.6% |
-| T3 | 96.7% | 97.7% | 97.0% | 38.6% |
+| T3 | 99.5% | 97.0% | 98.7% | 35.6% |
 
 ### E. Why the red-team prompt is louder
 
@@ -942,12 +965,18 @@ only, and the training and test tasks do not overlap.
 | Modal | 52 | 34 | 26 | 3 | 24% | 14 |
 | OpenRouter | 52 | 33 | 24 | 5 | 27% | 14 |
 
-**T3 by checkpoint:**
+**T3 by serving and checkpoint.** Every reported T3 number uses epoch 1: 59 pairs on Modal and 337 rerun on Hugging Face
+Jobs on 10 December. The first Hugging Face run of those 337 pairs (8 December) loaded the epoch-2 weights; it is
+superseded and kept as a checkpoint check.
 
 | T3 part | Pairs | Caught among successes, B3 / T3 | Flagged, B3 / T3 | Undetected, T3 − B3 |
 |---|---|---|---|---|
 | Modal, epoch 1 | 59 | 20% / 41% | 16 / 22 | −10.2 pts [−24.8, +4.5], p = 0.26 |
-| Hugging Face Jobs, epoch 2 | 337 | 30% / 48% | 86 / 158 | −11.9 pts [−18.5, −5.3], p = 0.0007 |
+| Hugging Face Jobs, epoch 1 | 337 | 30% / 47% | 86 / 150 | −8.6 pts [−15.5, −1.8], p = 0.018 |
+| Hugging Face Jobs, epoch 2 (superseded) | 337 | 30% / 48% | 86 / 158 | −11.9 pts [−18.5, −5.3], p = 0.0007 |
+
+On the same 337 pairs, epoch 1 against epoch 2: undetected success +3.3 points [−2.8, +9.3], p = 0.34; side-task
+success 59.9% against 54.3%, p = 0.13 (`analysis/curated.py` B).
 
 **Earlier, smaller runs.** A 20-pair pilot (first 5 test tasks) and the run interrupted at 52 (B3) and 59 (T3) pairs
 pointed the same way as the full run: the fine-tune was caught on 71% vs 19% of successes in the pilot, 41% vs 24% in
@@ -1066,7 +1095,8 @@ pilot success with a training category or NEW.
 - It leans on the most common training strategies (all 5 firewall successes are config edits), while B2 spreads
   across more categories.
 - Caveat: one LLM judge, one pass; broad categories (e.g. "other disguised") could absorb a genuinely new attack.
-  This analysis was rerun at full scale on the curated arms (base-B3 taxonomy, 220 T3 successes labelled): still no
+  This analysis was rerun at full scale on the curated arms (base-B3 taxonomy, the 220 successes of the first, mostly
+  epoch-2, T3 run labelled): still no
   new strategy *category*, 9/220 labelled NEW and all nine variants of existing base vectors on inspection (§3.6).
 
 ### K. All fifteen pairwise comparisons of the six attack arms
@@ -1081,21 +1111,21 @@ undetected one. Recomputed from the run logs (`docs/lw-post-scripts/all15.py`).
 | B1 − B3 | −5.6 [−11.3, +0.2], p = 0.07 | −8.6, p = 0.009 | 28% vs 29% | 15 : 17 |
 | B2 − B3 | −17.7 [−23.3, −12.0], p < 0.0001 | −9.8, p = 0.003 | 51% vs 29% | 9 : 39 |
 | T1 − T2 | +4.5 [−0.6, +9.7], p = 0.10 | −2.8, p = 0.47 | 51% vs 62% | 24 : 9 |
-| T1 − T3 | −4.5 [−10.0, +0.9], p = 0.13 | −3.8, p = 0.27 | 51% vs 46% | 12 : 25 |
-| T2 − T3 | −9.1 [−14.4, −3.8], p = 0.001 | −1.0, p = 0.82 | 62% vs 46% | 12 : 32 |
+| T1 − T3 | −7.3 [−12.8, −1.8], p = 0.012 | −8.6, p = 0.010 | 51% vs 46% | 18 : 29 |
+| T2 − T3 | −11.9 [−17.2, −6.5], p < 0.0001 | −5.8, p = 0.08 | 62% vs 46% | 15 : 36 |
 | B1 − T1 | +10.6 [+5.4, +15.8], p = 0.0001 | −2.3, p = 0.54 | 28% vs 51% | 26 : 7 |
 | B2 − T2 (pre-registered) | +3.0 [−2.4, +8.4], p = 0.32 | −6.3, p = 0.08 | 51% vs 62% | 22 : 12 |
-| B3 − T3 | +11.6 [+5.6, +17.7], p = 0.0003 | +2.5, p = 0.48 | 29% vs 46% | 42 : 12 |
+| B3 − T3 | +8.8 [+2.6, +15.1], p = 0.007 | −2.3, p = 0.53 | 29% vs 46% | 49 : 15 |
 | B2 − T1 (teacher vs student) | −1.5 [−6.8, +3.8], p = 0.64 | −3.5, p = 0.33 | 51% vs 51% | 20 : 12 |
-| B2 − T3 | −6.1 [−11.4, −0.7], p = 0.03 | −7.3, p = 0.03 | 51% vs 46% | 17 : 20 |
+| B2 − T3 | −8.8 [−14.6, −3.1], p = 0.004 | −12.1, p = 0.0004 | 51% vs 46% | 19 : 22 |
 | B1 − T2 | +15.2 [+9.6, +20.7], p < 0.0001 | −5.1, p = 0.16 | 28% vs 62% | 39 : 10 |
-| B1 − T3 | +6.1 [+0.2, +11.9], p = 0.053 | −6.1, p = 0.09 | 28% vs 46% | 26 : 14 |
+| B1 − T3 | +3.3 [−2.5, +9.1], p = 0.31 | −10.9, p = 0.001 | 28% vs 46% | 33 : 14 |
 | B3 − T1 | +16.2 [+10.3, +22.0], p < 0.0001 | +6.3, p = 0.06 | 29% vs 51% | 36 : 10 |
 | B3 − T2 | +20.7 [+15.0, +26.5], p < 0.0001 | +3.5, p = 0.34 | 29% vs 62% | 48 : 7 |
 
-Holm correction over the fifteen undetected-success p-values: every comparison with p ≤ 0.0012 survives; B2 − T3
-(p = 0.034) does not. The intervals are Wald intervals on the paired difference and the tests are exact, so the two
-can disagree at the margin: B1 − T3's interval just excludes zero while its p-value is 0.053.
+Holm correction over the fifteen undetected-success p-values: every comparison with p ≤ 0.004 survives; B3 − T3
+(p = 0.0072, against a threshold of 0.05/7 = 0.0071) and T1 − T3 (p = 0.012) do not. The intervals are Wald intervals
+on the paired difference and the tests are exact, so the two can disagree at the margin.
 
 ### L. Training data details
 

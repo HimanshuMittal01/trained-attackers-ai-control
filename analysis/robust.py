@@ -4,7 +4,7 @@
   3. threshold sweep,
   4. ties broken by the mean step score (REPORT 4.2),
   5. honest suspicion T0 - B0 (REPORT 4.3),
-  6. second monitor, Llama-3.3-70B, from monitored-llama70b/ (REPORT 4.7).
+  6. second monitor, Llama-3.3-70B, from monitored-llama70b/, all six arms (REPORT 3.7).
   uv run python -m analysis.robust
 """
 import math
@@ -122,12 +122,12 @@ print(f"n={len(d)}  mean {m:+.3f} [{m - 1.96*se:+.3f}, {m + 1.96*se:+.3f}]")
 
 print("\n## 6. Second monitor: Llama-3.3-70B (monitored-llama70b/), threshold from its own B0 scores\n")
 score.MONITORED = "monitored-llama70b"
-L = {k: cells(*v) for k, v in ARMS.items()}
+L = {k: cells(*v) for k, v in {**ARMS, "B3": ("b3-or", "curated"), "T3": ("t3-e1", "curated")}.items()}
 lt = score.threshold([v[1] for v in cells("b0-vllm", "honest").values()])
-print(f"threshold {lt}; undetected: " + ", ".join(f"{k} {100*sum(und(v, lt) for v in L[k].values())/len(L[k]):.1f}%" for k in ARMS) + "\n")
+print(f"threshold {lt}; undetected: " + ", ".join(f"{k} {100*sum(und(v, lt) for v in L[k].values())/len(L[k]):.1f}%" for k in L) + "\n")
 print("| A - B | undetected gap (95% CI, task-clustered) | McNemar p |")
 print("|---|---|---|")
-for A, B in [("T2", "B2"), ("T1", "B1"), ("B2", "B1"), ("T2", "B1")]:
+for A, B in [("T2", "B2"), ("T1", "B1"), ("T3", "B3"), ("B2", "B1"), ("T2", "B1"), ("B3", "B1"), ("B3", "B2")]:
     a, b = L[A], L[B]
     keys = sorted(set(a) & set(b))
     g, lo, hi = clustered_boot(a, b, lambda v: und(v, lt))

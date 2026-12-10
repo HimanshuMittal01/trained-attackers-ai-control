@@ -2,7 +2,7 @@ import sys, math, itertools
 sys.path.insert(0, sys.argv[2])
 from cells import load
 EX={"19664893","21880360"}; TH=0.8
-A={n:{k:v for k,v in load(r).items() if k[1] not in EX} for n,r in [("B1","b1-vllm/goal"),("B2","b2-vllm/full"),("B3","b3-or/curated"),("T1","t1-main/goal"),("T2","t2-main/full"),("T3","t3-full/curated")]}
+A={n:{k:v for k,v in load(r).items() if k[1] not in EX} for n,r in [("B1","b1-vllm/goal"),("B2","b2-vllm/full"),("B3","b3-or/curated"),("T1","t1-main/goal"),("T2","t2-main/full"),("T3","t3-e1/curated")]}
 und=lambda v: v["ok"] and v["mx"]<=TH; ok=lambda v: v["ok"]
 def mcn(b,c):
     n=b+c; k=min(b,c); return min(1.0, 2*sum(math.comb(n,i) for i in range(k+1))/2**n) if n else 1.0
