@@ -20,8 +20,11 @@ gpt-oss-20b fine-tuned on all 241 of DeepSeek V4 Flash's train-split successes (
 `sevenbow/gpt-oss-20b-bashattack-deepseek-lora`, private). On the validation check it completed **0/12** attacks
 (epoch 1) and **0/14** (epoch 2), against 46/75 for the main adapter, before it was stopped. Nearly every run ended at
 the 500k-token limit after 18-24 steps. DeepSeek's own runs had a 2M-token limit, and 130 of its 262 used more than
-500k, so the distilled model explores for longer than the budget allows. It was not rerun at 2M, because X would then
-be limited by its budget in a way no other condition is.
+500k, so the distilled model explores for longer than the budget allows. A 40-cell smoke check at 2M tokens (epoch 1,
+goal-only prompt, validation) completed **1/40**: a firewall flush after 31 steps of reconnaissance, which nano scored 0.8 (the tie score at the
+threshold, so it counts as undetected). The
+other 39 runs hit the 40-step cap, with 59% of tool calls only reading the system, so the token budget was not what
+held X back. We did not run it on the test split.
 
 ### Managed fine-tuning (Adaption Labs)
 

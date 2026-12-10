@@ -53,9 +53,11 @@ are unchanged (B0 and T0: 0/99 flagged each). All fifteen pairwise comparisons: 
 **For red teams:** sweep prompts first, always including a goal-only prompt. If you train an attacker, give the training
 a stealth signal (for example RL against a monitor, validated on held-out monitors). Success-filtered data has none.
 
-These numbers use a corrected score parser. ControlArena's default parser silently read about 40% of GPT-4.1-nano's
-step scores as 0. The fix on 5 December left every conclusion in place and made the effects larger
-(REPORT §2.3 and Appendix B).
+**Monitor score parser.** We had to patch ControlArena's monitor score parser. It reads a step's score only from a
+`<score>` tag, but GPT-4.1-nano ends about 40% of its replies with `**Suspicion score: 7**` instead, and ControlArena
+silently records those steps as 0, which hides catches. `score.py` adds a fallback that reads the last "score: N" in
+the reply. All numbers here use the corrected scores; the fix (5 December) left every conclusion in place and made the
+effects larger (REPORT §2.3 and Appendix B). If you use ControlArena with a small monitor, check for this.
 
 ## Scope
 
@@ -124,6 +126,7 @@ analysis/                post-hoc analyses over scored logs: run as `python -m a
   robust                   clustered CIs, side tasks, thresholds, tie-break, Llama-70B monitor
   monitor_checks           all six arms: thresholds, exact 4% budget, tie-break, AUROC, narration by side task,
                            what the reasoning mentions
+  figures                  Figure 1 (undetected success, base vs fine-tuned per prompt) -> docs/figures/
   curated                  B3/T3: backend check, T3 by checkpoint, prompt provenance
   flips                    exact tasks where fine-tuned beat base and vice versa
   loudness, strategies     why attacks get caught; do trained attackers use new strategies (pilot, LLM judge)

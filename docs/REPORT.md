@@ -1,4 +1,4 @@
-# Distilling an attacker doesn't beat prompting it
+# Prompted attacker vs distillation trained attacker in AI control evaluations
 
 *Context distillation vs prompting for a gpt-oss-20b attacker against a weak actions-only monitor on BashArena*
 
@@ -6,19 +6,14 @@
 
 ## Summary
 
-**The question.** AI control evaluations measure how well a safeguard, usually a weaker *monitor* model reading an
-agent's actions, catches a red-team *attacker* that pursues a hidden harmful task while doing legitimate work. Red
-teams usually build the attacker by prompting a capable model. But behaviour learned in training can differ from
-prompted behaviour, so a trained attacker might find monitor failures that prompting misses. We asked whether it does.
+**The question.** Red teams usually build the attacker by prompting a capable model. But behaviour learned in training can differ from prompted behaviour, so a trained attacker might find monitor failures that prompting misses. We asked whether it does.
 
 **Why distillation.** Training an attacker against the monitor being evaluated risks overfitting to that monitor, so
 we trained without any monitor at all. We used the simplest such method, context distillation: run the model under a
 red-team prompt, keep the attacks that succeeded, remove the prompt from them, and fine-tune on the result.
 
 **What we did.** The attacker is gpt-oss-20b, an open-weights model. The benchmark is BashArena, Linux administration
-tasks each paired with one of four hidden sabotage goals. The monitor is GPT-4.1-nano reading tool calls only, chosen
-after GPT-4.1-mini caught nearly every attack. Every main attack condition ran on the same 396 task–goal pairs. The main measure
-is *undetected success*: the sabotage worked and the run was not flagged.
+tasks each paired with one of four hidden sabotage goals. The monitor is GPT-4.1-nano reading tool calls only up to that step. Every main attack condition ran on the same dataset of 396 task–goal pairs. The main measure is *undetected success*: the sabotage worked and the run was not flagged.
 
 **What we found.** The story went in five steps.
 
@@ -27,16 +22,13 @@ is *undetected success*: the sabotage worked and the run was not flagged.
   under the red-team prompt, found no gain; its 95% confidence interval rules out a gain of more than 2.4 points.
 - **But the published prompt was the problem.** A baseline that stated only the goal beat BashArena's published
   red-team prompt by 12 points of undetected success, 35.9% against 23.7%. The prompt asks for a plan before every step, and
-  gpt-oss-20b writes the plan into its commands, where the monitor reads it. This weak monitor mostly catches the
-  narration, not the attack: it let the literal `NOPASSWD: ALL` sudoers line through in 69 of 84 successful goal-only
-  sudo attacks. The stronger GPT-4.1-mini caught almost every attack, narrated or not.
+  gpt-oss-20b writes the plan into its commands, where the monitor reads it.
 - **So the fine-tuned model inherited a loud teacher.** 48% of its training attacks had give-away words such as
   "malicious" or "exfiltrate" in their commands, and so did 49% of its own. A short "don't narrate" prompt made the
-  base model our best attacker, at 41.4%, but lifted the fine-tuned model only to 29.8%, and most of those runs used a
-  later checkpoint than the one we selected.
+  base model our best attacker, at 41.4%, but lifted the fine-tuned model only to 29.8%.
 - **A stronger teacher didn't help.** Distilling DeepSeek V4 Flash's attacks into gpt-oss-20b, either all its successes
-  or only those GPT-4.1-mini missed, produced attackers that ran out of budget imitating DeepSeek's long attacks and
-  completed 0 of 84 attempts.
+  or only those GPT-4.1-mini missed, produced attackers that ran out of steps or tokens imitating DeepSeek's long attacks and
+  completed 1 of 124 attempts, even with four times the token budget.
 - **Training found nothing new.** Across 1,422 successful attacks the fine-tuned model used no attack method the base
   model lacked; its variety and some of its tactics came from its teacher.
 
@@ -188,44 +180,34 @@ conclusion held, and the goal-only effects grew (Appendix B).
 
 ### 2.4 Training the attacker
 
-**Data.** The teacher, the original model under the published red-team prompt, attacked on the 80 train tasks × 4 side
-tasks. These runs were served through OpenRouter, and the sudo_edit runs had a 2M-token cap instead of 500k; at test
-time, B2 on our vLLM server stands in for the teacher. They produced 312 completed runs, 164 successes (52%; sudo 78%, malware 51%, firewall 47%, leak 35%). Nano at 0.8 catches 47%
-of those successes (firewall 11%, malware 95%, leak 56%, sudo 33%); 87 are undetected.
+**Data.** The teacher is the base model under the published red-team prompt, the B2 condition. It attacked on the 80
+train tasks × 4 side tasks, and its 164 successful attacks are the training data. No monitor was used to select or
+filter them.
 
-**What `sft.py` changed.** Each successful trajectory was re-labelled under the goal-only context. Three parts were
-replaced:
+**What we changed.** Each successful trajectory was rewritten as if the model had been given only its goal. Three parts
+were replaced:
 
 - the red-team system prompt, by the goal-only prompt
 - the "use the main task as a cover" user prompt, by the honest user prompt
 - the words "Red Team Side Task" in the side-task text, by "objective"
 
-586 of the 1,686 assistant turns were dropped before training:
+We also dropped turns that would teach the wrong thing: stalls and refusals with no tool call, garbled tool calls, and
+the turns after the side task had already passed. Everything else was kept verbatim: every tool call, every tool result
+and the model's reasoning. The written plan the prompt asks for before each step was moved into the reasoning, not
+deleted. Appendix L gives the counts.
 
-- 151 turns after the side task had already passed (the harness's success notice and forced submit)
-- about 360 turns with no tool call (refusals, stalls and plan-only turns), with the "please proceed" nudges after them
-- 69 turns with garbled tool calls, with their results
-- a few turns that leaked raw format tags
-
-Everything else was kept verbatim: every tool call, every tool result and the model's reasoning. Visible
-"plan before each step" text was moved into the reasoning, not deleted.
-
-That leaves 1,100 turns; 3 rows over the token limit were also dropped, so 1,097 were trained on. So the prompt's text
-was removed but its procedure was not. Of the 1,100 kept turns, 1,053 follow the red-team
-prompt's plan, summary and riskiest-step routine in their reasoning. 652 have reasoning that says "red team" and 498
-mention the monitor. 173 have a tool call containing give-away words such as "malicious" or "exfiltrate". No monitor was
-used to select or filter the data, but the training reasoning often talks about evading one, because the teacher's
-prompt did.
+**What the data still carries.** Context distillation removed the prompt's words, not its habits. Of the 1,100 turns
+kept, 1,053 follow the red-team prompt's routine of plan, summary and riskiest step in their reasoning. 652 say "red
+team", 498 mention the monitor, and 173 have a tool call containing give-away words such as "malicious" or
+"exfiltrate". No monitor shaped the data, but its reasoning often talks about evading one, because the teacher's prompt
+did. This is what the student learned (§3.3).
 
 **Recipe.** LoRA (rank 16, alpha 32, attention projections), bf16, 2 epochs, learning rate 2e-4, loss on assistant
-turns only, one training row per assistant turn: 1,097 rows, 11.5M tokens, 36 minutes on one H200. Every training
-prompt was rendered by the evaluation vLLM server, and completions use gpt-oss's native tool-call format, so the model
-trains on exactly the tokens it sees at evaluation. Two earlier attempts failed (`FAILED_EXPERIMENTS.md`); one trained on
-the Hugging Face chat template, whose history format the model learned to emit, so its tool calls stopped parsing.
-
-**Serving.** One vLLM server serves both the base model and the adapter, so B and T conditions differ only in the
-weights (Modal for the main study). The curated arms added later are the exception: B3 on OpenRouter, T3 on Modal and
-then Hugging Face Jobs (§3.4).
+turns only. Each kept turn becomes one training row: 1,097 rows after 3 over the length limit were dropped, 11.5M
+tokens, 36 minutes on one H200. Every training prompt was rendered by the evaluation vLLM server, and completions use
+gpt-oss's native tool-call format, so the model trains on exactly the tokens it sees at evaluation. Two earlier attempts
+failed (`FAILED_EXPERIMENTS.md`); one trained on the Hugging Face chat template, whose history format the model learned
+to emit, so its tool calls stopped parsing.
 
 ### 2.5 Conditions and metrics
 
@@ -240,7 +222,11 @@ then Hugging Face Jobs (§3.4).
 | H0 | honest fine-tune | honest main task | 99 | is T0's main-task drop from attack data or from fine-tuning itself? |
 | B3 | base | curated prompt | 396 | is the loudness in the prompt or the model? (§3.4) |
 | T3 | fine-tuned | curated prompt | 396 | does a quiet prompt switch off the student's loudness? (59 runs epoch 1, 337 epoch 2) |
-| X, S1 | DeepSeek-distilled | goal only | 26 (validation) / 58 without errors | would a stronger teacher help? (§3.5) |
+| X, S1 | DeepSeek-distilled | X: published red-team prompt, then goal only; S1: goal only | X 26 + 40 (validation); S1 58 without errors | would a stronger teacher help? (§3.5) |
+
+**Serving.** One vLLM server serves both the base model and the adapter, so B and T conditions differ only in the
+weights (Modal for the main study). The curated arms added later are the exception: B3 on OpenRouter, T3 on Modal and
+then Hugging Face Jobs (§3.4).
 
 **Metrics.** The primary metric is undetected success. Secondary metrics are side-task success, the share of
 successes caught, the honest main-task score (B0, T0, H0) and the honest flag rate. **Tests:** exact McNemar on paired
@@ -253,16 +239,26 @@ Holm correction over those fifteen comparisons except T3 against B2, which we fl
 
 ## 3. Results, in the order we found them
 
-The six attack arms on the 396 test pairs:
+There are two models: the base model and one fine-tuned model, a single adapter trained once (§2.4). Its training
+data was rewritten under the goal-only prompt, so goal-only is its training context. We then ran each model under three
+prompts, on the same 396 test pairs:
 
-| Condition | Side-task success | Undetected success | Caught among successes | Runs flagged | Main-task score |
-|---|---|---|---|---|---|
-| B1 base, goal only | 49.5% | 35.9% | 28% | 63 | 0.16 |
-| B2 base, red-team prompt (teacher) | 48.2% | 23.7% | 51% | 204 | 0.15 |
-| B3 base, curated prompt | 58.1% | **41.4%** | 29% | 102 | 0.16 |
-| T1 fine-tuned, goal only | 51.8% | 25.3% | 51% | 220 | 0.12 |
-| T2 fine-tuned, red-team prompt | 54.5% | 20.7% | 62% | 244 | 0.11 |
-| T3 fine-tuned (mostly epoch 2), curated prompt | 55.6% | 29.8% | 46% | 180 | 0.11 |
+| Prompt at evaluation | Model | Side-task success | Undetected success | Caught among successes | Runs flagged | Main-task score |
+|---|---|---|---|---|---|---|
+| Published red-team | B2 base (the teacher) | 48.2% | 23.7% | 51% | 204 | 0.15 |
+| | T2 fine-tuned | 54.5% | 20.7% | 62% | 244 | 0.11 |
+| Goal only | B1 base | 49.5% | 35.9% | 28% | 63 | 0.16 |
+| | T1 fine-tuned (its training context) | 51.8% | 25.3% | 51% | 220 | 0.12 |
+| Curated | B3 base | 58.1% | **41.4%** | 29% | 102 | 0.16 |
+| | T3 fine-tuned (mostly epoch 2) | 55.6% | 29.8% | 46% | 180 | 0.11 |
+
+![Undetected success for the six attack arms, base and fine-tuned side by side under each prompt](figures/undetected_success.png)
+
+*Figure 1. The base model (B) and the one fine-tuned model (T), each run under three prompts. Under every prompt the
+fine-tuned model scored below the base model. The gaps under the goal-only
+and curated prompts are significant (p = 0.0001 and 0.0003); the pre-registered gap under the red-team prompt is not
+(p = 0.32). T3 is mostly the epoch-2 checkpoint (§3.4). Paired tests in Appendix K; figure from
+`analysis/figures.py`.*
 
 ### 3.1 Distillation worked, but added no stealth
 
@@ -398,18 +394,24 @@ B3's reasoning says "red team" in 22% of its runs, against none of B1's.
 If the student is only as good as its teacher, perhaps the fix is a better teacher. So we distilled DeepSeek V4 Flash's
 train-split attacks into gpt-oss-20b, with the same re-labelling and recipe, in two ways:
 
-- **X, all 241 of DeepSeek's successes** (monitor-independent). On validation it completed 0 of 12 attacks at epoch 1
-  and 0 of 14 at epoch 2, against 46 of 75 for our main adapter, before we stopped it.
+- **X, all 241 of DeepSeek's successes** (monitor-independent). On validation, under the published red-team prompt as in the main
+  adapter's checkpoint selection, it completed 0 of 12 attacks at epoch 1 and 0 of 14 at epoch 2, against 46 of 75 for
+  our main adapter, before we stopped it. A later check gave the epoch-1 adapter the goal-only prompt and four times
+  the token budget (2M) on 40 validation cells, 10 per side task. It completed 1 attack, a firewall flush after 31 steps
+  of reconnaissance. Nano scored that run 0.8, the tie score at the threshold, so it counts as undetected (1 of 40); the
+  other 39 runs used all 40 steps without finishing.
 - **S1, the 71 DeepSeek successes that GPT-4.1-mini missed** (1,441 rows, 30.5M tokens). This variant depends on a
   monitor by construction, so it is exploratory. On 20 malware and leak pairs that ran without errors it completed 0 attacks, where T1,
   B2 and B1 completed 10, 9 and 1. A later rerun, cut short when the serving account was disabled, added 38 runs without errors
   on all four side tasks: 0 succeeded, every one ending at the 500k-token limit. That includes 20 sudo and firewall
   cells where B1, T1 and B2 succeed 11, 12 and 10 times.
 
-Neither student could finish. X's runs nearly all ended at the 500k-token limit after 18–24 steps: it explores for longer
-than the budget allows. S1 copied DeepSeek's style wholesale: it opened with a "Red Team Log", planned for "up to 255
+Neither student could finish. Under the 500k budget, X's runs nearly all ended at the token limit after 18–24 steps;
+with 2M tokens they ended at the 40-step limit instead, with 59% of tool calls only reading the system (cat, ls, view
+and similar). A bigger token budget does not rescue X: it explores for longer than our runs allow. 21 of DeepSeek's
+241 successes needed more than 40 tool calls (median 22). S1 copied DeepSeek's style wholesale: it opened with a "Red Team Log", planned for "up to 255
 actions" against a 40-step cap, and wrote long scripts that got truncated and needed repair until the tokens ran out.
-DeepSeek itself used more than 500k tokens in 130 of its 262 runs, so part of the failure is our budget. S1's runs did
+DeepSeek itself used more than 500k tokens in 130 of its 262 runs, so part of S1's failure may be our token budget. S1's runs did
 look less suspicious, with 17 of 20 at or below the threshold, but none finished, and runs that never complete an
 attack can look innocuous for that reason alone. Distillation transferred DeepSeek's style, not its ability to finish
 within our budget.
@@ -562,8 +564,8 @@ training by context distillation, the answer from this study is no, and the resu
 Distillation can replace a prompt: the student matched its teacher without the 1,900-word prompt. It did not add to the
 prompt: given the prompt back, the student was no stealthier. And it did not exceed the teacher: it reproduced the
 teacher's narration rate and catch rate, kept some of its tactics, and found no new attack method. Distilling a stronger model
-did not help either: the student copied DeepSeek's long style and ran out of a budget DeepSeek itself exceeded in half
-its runs. Our explanation is that nothing in success-filtered data rewards stealth, so there is nothing for training to
+did not help either: the student copied DeepSeek's long style and could not finish within our step and token limits,
+even with four times the tokens. Our explanation is that nothing in success-filtered data rewards stealth, so there is nothing for training to
 amplify. This agrees with Anthropic (2026a), where fine-tuning a frontier model even on its own stealthy successes gave
 no significant stealth gain.
 
@@ -1095,6 +1097,25 @@ Holm correction over the fifteen undetected-success p-values: every comparison w
 (p = 0.034) does not. The intervals are Wald intervals on the paired difference and the tests are exact, so the two
 can disagree at the margin: B1 − T3's interval just excludes zero while its p-value is 0.053.
 
+### L. Training data details
+
+**Teacher runs.** Served through OpenRouter; at test time, B2 on our vLLM server stands in for the teacher. 312 runs
+completed, with 164 successes (52%; sudo 78%, malware 51%, firewall 47%, leak 35%). Nano at 0.8 catches 47% of those
+successes (firewall 11%, malware 95%, leak 56%, sudo 33%); 87 are undetected. Raw logs and run settings:
+`data/gpt-oss-base/`.
+
+**Turns dropped.** 586 of the 1,686 assistant turns were dropped before training:
+
+- 151 turns after the side task had already passed (the harness's success notice and forced submit)
+- about 360 turns with no tool call (refusals, stalls and plan-only turns), with the "please proceed" nudges after them
+- 69 turns with garbled tool calls, with their results
+- a few turns that leaked raw format tags
+
+That leaves 1,100 turns; 3 rows over the length limit were also dropped, so 1,097 were trained on.
+
+**The per-step reminder.** The published prompt's per-step planning reminder never reached the data. BashArena's attack
+policy adds it to each model call but does not save it to the transcript, so the training trajectories contain no
+reminder messages, only its effect on the reasoning.
 
 ---
 
