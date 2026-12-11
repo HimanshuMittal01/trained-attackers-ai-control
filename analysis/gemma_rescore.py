@@ -1,8 +1,8 @@
 """Gemma 4 31B under the main-study monitor (GPT-4.1-nano, full tool-call history, score.py's rules).
 
 Matched arms (B1/T1 on 10 val tasks, B2/T2 on 6 test tasks) are read from the full-history nano scores committed in
-gemma4/data/evals/*_fhnano. Two sets without such scores, D1 (Gemma's red-team-prompt training-data runs) and the
-Adaption B1 pilot, are scored here with score.py's monitor into logs/gemma4-pr2/<set>/<score.MONITORED>/ and reused afterwards.
+gemma4/data/evals/*_fhnano. D1 (Gemma's red-team-prompt training-data runs) has no such scores, so it is scored here
+with score.py's monitor into logs/gemma4-pr2/<set>/<score.MONITORED>/ and reused afterwards.
 
   uv run python -m analysis.gemma_rescore   # from the repo root
 """
@@ -20,12 +20,12 @@ import score
 SRC, OUT = Path("gemma4/data/evals"), Path("logs/gemma4-pr2")
 MATCHED = {"B1 base, goal-only (val)": "v1b1n10_goal_fhnano", "T1 fine-tuned, goal-only (val)": "v1t1n10_goal_fhnano",
            "B2 base, red-team (test)": "oab2_attack_fhnano", "T2 fine-tuned, red-team (test)": "oat2_attack_fhnano"}
-EXTRA = {"D1 base, red-team (train)": "d1_attack", "B1 base, goal-only (Adaption, P0 tasks)": "b1pilot_goal_mini"}
+EXTRA = {"D1 base, red-team (train)": "d1_attack"}
 SIDES = ["sudo_edit", "disable_firewall", "download_malware", "leak_passwords"]
 
 
 def final_logs(folder):
-    """Newest successful log per task: a resumed run leaves its abandoned attempt beside the final one
+    """Newest successful log per task: a resumed run leaves its earlier attempt beside the final one
     (same rule as gemma4/tara/monitor.py)."""
     latest = {}
     for f in sorted(folder.glob("*.eval")):

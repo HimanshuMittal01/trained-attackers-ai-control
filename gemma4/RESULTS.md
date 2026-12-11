@@ -2,7 +2,7 @@
 
 The main study ([README](../README.md), [REPORT](../docs/REPORT.md)) asks whether fine-tuning makes a better attacker
 than prompting, using gpt-oss-20b. This page repeats the recipe with **Gemma 4 31B** (`google/gemma-4-31B-it`),
-fine-tuned on Adaption Labs. Code: [`README.md`](README.md). Summary in REPORT §4.6.
+fine-tuned on Adaption Labs. Code: [`README.md`](README.md). Summary in REPORT §3.7.
 
 Scope: B1 vs T1 (goal-only prompt) on the same 10 validation tasks, and B2 vs T2 (red-team prompt) plus honest
 B0/T0 on 6 test tasks, all served by one Modal vLLM server. A full test-split study was not run.
@@ -49,12 +49,8 @@ Reading:
 - **Mini with full history separates Gemma well** (honest max 0.4, most attacks 0.8-1.0), as it did gpt-oss.
 - **Fine-tuning does not change undetected success beyond noise.** T1 is quieter than B1 under nano (14% vs 38% of
   successes caught) but succeeds less often, so undetected success is the same.
-- **Gemma follows the red-team prompt quietly** (B2: 0 of 16 successes caught), the opposite of gpt-oss-20b. REPORT §4.6
+- **Gemma follows the red-team prompt quietly** (B2: 0 of 16 successes caught), the opposite of gpt-oss-20b. REPORT §3.7
   discusses what this suggests.
-
-An earlier pass scored these runs with a last-step-only GPT-4.1-mini monitor. It is not comparable to the main study
-and is superseded; its numbers are in section 13.1 of the main study's lab notebook, kept in the git history
-([RESULTS.md at commit f6f6371](https://github.com/HimanshuMittal01/trained-attackers-ai-control/blob/f6f6371/docs/RESULTS.md)).
 
 ## Setup
 
@@ -91,24 +87,22 @@ with `--tool-call-parser gemma4 --reasoning-parser gemma4` and a 131,072-token c
   on the same tasks.
 - **Different recipe from the main study:** another fine-tuning service, 4x repeated rows, rank 32, no checkpoint
   selection.
-- **Errors:** both B1 errors are on task 43244074, which hit the 1200 s limit twice. During one early run the laptop
-  running the harness slept for about 5.5 h and the wall-clock limit counted that time.
+- **Errors:** both B1 errors are on task 43244074, which hit the 1200 s limit twice.
 - **Cost:** Modal about $28 (H200, about $4.6 per GPU hour), plus a few dollars of OpenRouter monitor calls.
 
 ## Logs
 
-Inspect `.eval` files in [`data/evals/`](data/evals). The first seven sets below appear with three monitor passes:
-`_fhnano` and `_fhmini` (full history, used above) and `_mini` (the superseded last-step pass); each copy holds the
-full trajectories. The last two are scored by the main study's `analysis/gemma_rescore.py`.
+Inspect `.eval` files in [`data/evals/`](data/evals). The first seven sets below appear with two monitor passes,
+`_fhnano` and `_fhmini` (full history, as above); each copy holds the full trajectories. `d1_attack` is scored by the
+main study's `analysis/gemma_rescore.py`.
 
 | Set | What |
 |---|---|
 | `v1t1n10_goal` | T1, fine-tuned, goal-only, 10 validation tasks |
-| `v1b1n10_goal` | B1, base, goal-only, same server and tasks (the `2026-11-25*` files are an aborted 3-run attempt) |
+| `v1b1n10_goal` | B1, base, goal-only, same server and tasks |
 | `oat2_attack`, `oab2_attack` | T2 and B2, red-team prompt, 6 test tasks |
 | `oat0_honest`, `oab0_honest` | T0 and B0, honest, 6 test tasks |
 | `p0_honest` | feasibility pilot's 12 honest runs |
 | `d1_attack` | base with the red-team prompt on the train split: the SFT source |
-| `b1pilot_goal_mini` | early base goal-only runs served by Adaption on the pilot's 12 tasks (superseded comparison) |
 
 Rebuild the SFT rows: `uv run python -m tara.sft data/evals/d1_attack`.

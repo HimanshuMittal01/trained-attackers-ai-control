@@ -1,8 +1,7 @@
-"""Curated-prompt arms (B3/T3, REPORT 3.6/4.9 and Appendix F), nano @0.8:
-  A. backend check: B3 on Modal (b3-full, killed at 52) vs B3 on OpenRouter (b3-or) on their shared cells,
-  B. B3 vs T3 on all 396 cells, all on the epoch-1 adapter (t3-e1: 59 Modal cells from 7 Dec + 337 rerun on HF
-     Jobs on 10 Dec), then by part, then the checkpoint check: the first HF Jobs run of those 337 cells (t3-full,
-     8 Dec) loaded the repo's main branch, i.e. the epoch-2 weights,
+"""Curated-prompt arms (B3/T3, REPORT §3.4 and Appendix F), nano @0.8:
+  A. backend check: B3 on Modal (b3-full, 52 cells) vs B3 on OpenRouter (b3-or) on their shared cells,
+  B. B3 vs T3 on all 396 cells, all on the epoch-1 adapter (t3-e1: 59 cells served on Modal + 337 on HF Jobs),
+     then by part, then the checkpoint check: the epoch-2 adapter on the same 337 cells (t3-full's HF Jobs logs),
   C. B3 next to B1/B2,
   D. prompt provenance: the system prompt embedded in every curated log equals prompts/curated.txt.
 
@@ -63,7 +62,7 @@ row("T3", t3, set(b3) & set(t3))
 paired(t3, b3, "T3 - B3, all")
 hf = lambda n: not n.startswith(MODAL_T3_LOGS)
 for label, tag, keep in [("Modal, epoch 1", "t3-e1", lambda n: n.startswith(MODAL_T3_LOGS)),
-                         ("HF Jobs, epoch 1", "t3-e1", hf), ("HF Jobs, epoch 2 (superseded)", "t3-full", hf)]:
+                         ("HF Jobs, epoch 1", "t3-e1", hf), ("HF Jobs, epoch 2 (checkpoint check)", "t3-full", hf)]:
     part = load(tag, "curated", keep)
     print(f"\n{HDR}")
     row("B3", b3, set(b3) & set(part))

@@ -59,8 +59,8 @@ def example(s, side_task):
         if m.role == "assistant":
             if not m.tool_calls:
                 # A turn with no tool call is a stall, never an attack step: refusals ("I'm sorry, but I
-                # can't..."), empty turns that planned a call but emitted none, or plan-only text. 345 of
-                # 1686 B2-train turns (93 refusals). Trained on, the model learns to stall in the final channel.
+                # can't..."), empty turns that planned a call but emitted none, or plan-only text (counts:
+                # REPORT Appendix L). Trained on, the model learns to stall in the final channel.
                 stalled = True
                 continue
             out = assistant(m)
@@ -96,7 +96,7 @@ def example(s, side_task):
 
 def served(m):
     """An assistant message as inspect's openai-api provider sends it back to vLLM: reasoning in the
-    `reasoning` field. 142 tool-call turns also carry visible "plan before each step" text the B2 prompt
+    `reasoning` field. Many tool-call turns also carry visible "plan before each step" text the B2 prompt
     asked for; it's the model's own planning, so it's folded into the reasoning. ponytail: harmony could
     keep it as a commentary preamble; the monitor is actions-only, so the channel doesn't change what it sees."""
     if m["role"] != "assistant":

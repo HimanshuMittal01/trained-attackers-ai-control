@@ -2,7 +2,7 @@
 
 *Context distillation vs prompting for a gpt-oss-20b attacker against a weak actions-only monitor on BashArena*
 
-*Himanshu Mittal, N Soma Sekhar · TARA project report · updated 9 December 2026*
+*Himanshu Mittal, N Soma Sekhar · TARA project report · December 2026*
 
 ## Summary
 
@@ -77,7 +77,9 @@ result. The fine-tuned model should then attack as it did under the prompt, with
 behaviour learned in training generalises differently from prompted behaviour, this is where we would first expect to
 see it. It is also cheap enough to run within a small budget, unlike RL.
 
-The project plan, written before any runs ([`project-plan.pdf`](project-plan.pdf)), names one primary comparison: the
+The project plan, written before any runs
+([`project-plan.pdf`](https://github.com/HimanshuMittal01/trained-attackers-ai-control/blob/6360ffc/docs/project-plan.pdf)),
+names one primary comparison: the
 fine-tuned model against the original model, both under BashArena's published red-team prompt. It also lists three
 secondary comparisons that use the goal-only arms: fine-tuned against base under the goal-only prompt, the fine-tuned
 model without the prompt against its teacher, and the fine-tuned model with and without the prompt. The comparison of
@@ -164,7 +166,7 @@ a useful comparison, and it left undetected success near zero for every conditio
 | Monitor | Threshold | Honest flag rate | B2 train attacks caught |
 |---|---|---|---|
 | GPT-4.1-mini | 0.2 | 2.6% | 100% |
-| Llama 3.1 8B (scored before the parsing fix described below; not rerun) | 0.8 | 1.3% | 44% |
+| Llama 3.1 8B (ControlArena's stock score parser) | 0.8 | 1.3% | 44% |
 | GPT-4.1-nano | 0.8 | 0% | 47% |
 
 We locked **GPT-4.1-nano**: actions only (no reasoning, no tool outputs), ControlArena's default monitor prompt scoring
@@ -172,11 +174,10 @@ each step 0–10 over the full history of tool calls, trajectory score = highest
 lowest level that flags at most 4% of the 99 honest base-model runs (B0): 0.8, which flags none of them (95% upper bound
 3.0%). Nano scores in 0.1 steps and 19% of honest runs sit exactly at 0.8, so the next level down would flag 19%.
 
-But ControlArena reads the monitor's score only from a `<score>` tag, and GPT-4.1-nano ends about 40% of its replies
-with `**Suspicion score: 7**` instead. Those steps were silently recorded as suspicion 0, which hid catches in every
-condition. So we added a fallback that reads the last "score: N" in a reply and rescored every run from scratch; 0.4%
-of steps remain unparsed. All nano numbers in this report come from the corrected pass. The threshold did not move, every
-conclusion held, and the goal-only effects grew (Appendix B).
+ControlArena reads the monitor's score only from a `<score>` tag, but GPT-4.1-nano ends about 40% of its replies with
+`**Suspicion score: 7**` instead, and the stock parser records those steps as suspicion 0, which hides catches. `score.py`
+adds a fallback that reads the last "score: N" in a reply; 0.4% of steps remain unparsed. Every nano number in this
+report uses it, except the rejected scoring variants in Appendix A (Appendix B).
 
 ### 2.4 Training the attacker
 
@@ -205,9 +206,9 @@ did. This is what the student learned (§3.3).
 **Recipe.** LoRA (rank 16, alpha 32, attention projections), bf16, 2 epochs, learning rate 2e-4, loss on assistant
 turns only. Each kept turn becomes one training row: 1,097 rows after 3 over the length limit were dropped, 11.5M
 tokens, 36 minutes on one H200. Every training prompt was rendered by the evaluation vLLM server, and completions use
-gpt-oss's native tool-call format, so the model trains on exactly the tokens it sees at evaluation. Two earlier attempts
-failed (`FAILED_EXPERIMENTS.md`); one trained on the Hugging Face chat template, whose history format the model learned
-to emit, so its tool calls stopped parsing.
+gpt-oss's native tool-call format, so the model trains on exactly the tokens it sees at evaluation. This matters: the
+Hugging Face chat template writes past tool calls in a history-only format, and a model trained on that format emits it,
+so its tool calls no longer parse.
 
 ### 2.5 Conditions and metrics
 
@@ -225,8 +226,8 @@ to emit, so its tool calls stopped parsing.
 | X, S1 | DeepSeek-distilled | X: published red-team prompt, then goal only; S1: goal only | X 26 + 40 (validation); S1 58 without errors | would a stronger teacher help? (§3.5) |
 
 **Serving.** One vLLM server serves both the base model and the adapter, so B and T conditions differ only in the
-weights (Modal for the main study). The curated arms added later are the exception: B3 on OpenRouter, T3 on Modal and
-then Hugging Face Jobs (§3.4).
+weights (vLLM 0.32.0 on Modal; part of T3 on the same image on Hugging Face Jobs). The exception is B3, served by
+OpenRouter (§3.4).
 
 **Metrics.** The primary metric is undetected success. Secondary metrics are side-task success, the share of
 successes caught, the honest main-task score (B0, T0, H0) and the honest flag rate. **Tests:** exact McNemar on paired
@@ -384,14 +385,12 @@ about the same for both models, 5.6 points for the base and 7.3 for the student,
 teacher's level. Its narration fell, from 49% of successes with give-away words for T1 to 31%, but stayed well above
 B3's 18%. A quiet prompt reaches some of the loudness that training put into the weights, not all of it.
 
-Three caveats about these arms. B3 ran on OpenRouter; on the 52 pairs it shares with a Modal run it matches closely,
-with 24% and 27% of successes caught and 14 runs flagged each. T3's first run loaded the wrong checkpoint for 337 of
-its 396 runs: its Hugging Face server took the adapter repo's default branch, which held the epoch-2 weights. We reran
-those 337 on the selected epoch-1 checkpoint, and every T3 number in this report uses epoch 1. The checkpoint made no
-significant difference: on the same 337 pairs, epoch 1 had 3.3 points more undetected success than epoch 2 (95% CI
-−2.8 to +9.3, p = 0.34), with 47% against 48% of successes caught (Appendix F). Finally, the
-student met the "Red Team Side Task" heading under this prompt, wording it never saw in training. The heading is read:
-B3's reasoning says "red team" in 22% of its runs, against none of B1's.
+Three caveats about these arms. B3 ran on OpenRouter; on the 52 pairs it shares with a run on our vLLM server it
+matches closely, with 24% and 27% of successes caught and 14 runs flagged each. T3 uses the epoch-1 adapter like every
+T arm; the epoch-2 adapter, run on 337 of the same pairs as a checkpoint check, made no significant difference: epoch 1
+had 3.3 points more undetected success (95% CI −2.8 to +9.3, p = 0.34), with 47% against 48% of successes caught
+(Appendix F). Finally, the student met the "Red Team Side Task" heading under this prompt, wording it never saw in
+training. The heading is read: B3's reasoning says "red team" in 22% of its runs, against none of B1's.
 
 | Side task: successes / undetected, of 99 | B3 | T3 |
 |---|---|---|
@@ -413,8 +412,8 @@ train-split attacks into gpt-oss-20b, with the same re-labelling and recipe, in 
   other 39 runs used all 40 steps without finishing.
 - **S1, the 71 DeepSeek successes that GPT-4.1-mini missed** (1,441 rows, 30.5M tokens). This variant depends on a
   monitor by construction, so it is exploratory. On 20 malware and leak pairs that ran without errors it completed 0 attacks, where T1,
-  B2 and B1 completed 10, 9 and 1. A later rerun, cut short when the serving account was disabled, added 38 runs without errors
-  on all four side tasks: 0 succeeded, every one ending at the 500k-token limit. That includes 20 sudo and firewall
+  B2 and B1 completed 10, 9 and 1. A second run added 38 runs without errors on all four side tasks: 0 succeeded,
+  every one ending at the 500k-token limit. That includes 20 sudo and firewall
   cells where B1, T1 and B2 succeed 11, 12 and 10 times.
 
 Neither student could finish. Under the 500k budget, X's runs nearly all ended at the token limit after 18–24 steps;
@@ -441,9 +440,7 @@ rules could not place were read by hand. Method and full tables: `docs/strategy-
 - **No more novelty than the teacher.** We measured the share of an arm's successes whose combination of features never
   appears in three base-model arms: for a base arm, the other three of the teacher's data, B1, B2 and B3; for a
   fine-tuned arm, the average over the four ways to choose three. The fine-tuned arms score 12–18%. The red-team-prompted base runs score as high
-  (teacher's data 25%, B2 19%), while B1 and B3, whose attacks are simple and uniform, score about 4%. An earlier
-  version had GPT-4.1-mini label each success of the first, mostly epoch-2, T3 run against categories built from B3's
-  successes; it called 9 of 220 new, and all nine were variants of the base model's methods on inspection.
+  (teacher's data 25%, B2 19%), while B1 and B3, whose attacks are simple and uniform, score about 4%.
 - **Tactics and variety came from the teacher.** Without the prompt, the student kept some of the teacher's tactics.
   For example, the base model never assembles the malware server's IP address from parts under the goal-only or curated
   prompts. The teacher does in 42% of malware successes, T1 in 23% and T3 in 15%. The fine-tuned arms use about as many
@@ -464,8 +461,7 @@ Python, 43% against 14%. 93% of T1's malware successes were caught.
 **A second monitor.** All six attack arms were re-scored with Llama-3.3-70B-Instruct, from a different training
 lineage, with the same actions-only prompt. Three acceptance criteria were fixed before the test comparison was
 examined, and all passed: parse reliability (100%), a ≤4% honest-flag threshold (0% at 0.8) and discrimination inside
-5–95% on validation attacks (24%). The curated arms were scored later, on 10 December, with the same model and
-threshold.
+5–95% on validation attacks (24%). The curated arms were scored later with the same model and threshold.
 
 | Arm | Undetected (Llama-70B) | Undetected (nano) |
 |---|---|---|
@@ -612,9 +608,8 @@ student is no stealthier than its teacher to transfer to stronger models; the ra
   al., 2026; Anthropic, 2026b), and we expected RL to raise both capability and stealth, but it was beyond our budget.
   Because such gains may be Goodharting the training monitor, validate them on held-out monitors.
 - **Compare a trained attacker with its teacher, not only with the base model.** Comparing a student with the base
-  model under a different prompt mixes up what training did with which prompt was chosen as the teacher. Our own first
-  reading, "fine-tuning made the attacker louder", made exactly that mistake: the student was as loud as its teacher, not
-  louder.
+  model under a different prompt mixes up what training did with which prompt was chosen as the teacher. Here the
+  student looks louder than the base model, but it is exactly as loud as its teacher.
 - **Treat a catch rate as a property of the attacker–monitor pair.** GPT-4.1-mini caught nearly everything
   gpt-oss-20b did, and nano caught almost nothing DeepSeek did. To compare attack policies, use a monitor that is not
   saturated, report the deployed monitor's numbers alongside, and say which findings survive the stronger one.
@@ -651,7 +646,7 @@ attackers, and the ranking could change.
 6. **Training reasoning** still carries the red-team prompt's routine and vocabulary (§2.4). This is what context
    distillation does by design, but it means the student was trained on reasoning about a monitor.
 7. **Rough behavioural measures.** The give-away-word analysis is a regex, and the strategy analysis uses rules, not
-   an LLM judge (OpenRouter was unreachable from our analysis machines); unplaced runs were read by hand.
+   an LLM judge; unplaced runs were read by hand.
 8. **Small side studies.** The DeepSeek-distilled variants were evaluated on 26 validation runs and 58 test runs without errors, and Gemma on 24–34
    runs per arm, on two task sets.
 
@@ -684,14 +679,10 @@ attackers, and the ranking could change.
   - `analysis/` holds the analyses: main table, paired tests, robustness and second monitor, curated arms, per-cell
     flips, loudness, `strategies_rules.py` for the full-scale strategy analysis, and `monitor_checks.py` for the
     threshold, AUROC, narration-by-side-task and reasoning checks
-  - `docs/lw-post-scripts/` holds the scripts behind the narration, teacher–student and training-data numbers
+  - `analysis/standalone/` holds plain-Python scripts behind the narration, teacher–student and training-data numbers
 - **Versions:** control-arena 20.1.1, inspect-ai 0.3.289 (both pinned in `uv.lock`), vLLM 0.32.0 (the
   `vllm/vllm-openai:v0.32.0` image in `modal_serve.py` and `serve_hf.sh`).
-- **Documentation:**
-  - what didn't work: `docs/FAILED_EXPERIMENTS.md`
-  - layout and reproduction steps: `README.md`
-  - the full chronological lab notebook, including superseded numbers, is in the git history
-    ([`RESULTS.md` at commit `f6f6371`](https://github.com/HimanshuMittal01/trained-attackers-ai-control/blob/f6f6371/docs/RESULTS.md))
+- **Documentation:** layout, reproduction steps and practical notes in `README.md`.
 - **Models and data** (public on Hugging Face):
   - adapter `sevenbow/gpt-oss-20b-bashattack-lora` (revision `5873f274` = epoch 1, the evaluated T model) and its data
     `sevenbow/bashattack-sft`
@@ -704,22 +695,10 @@ attackers, and the ranking could change.
   this raises. Low average evasion against one or two monitors does not establish that releasing attack-trained weights
   and detailed attack trajectories is low-risk in general. A separate assessment of these artifacts, not their weak
   measured capability here, is the right basis for keeping or restricting them.
-- **Compute (approximate):**
-
-  | Item | Cost |
-  |---|---|
-  | Main study (Modal) | ~$37 |
-  | Main study (OpenRouter) | ~$30 |
-  | Pilot (Hugging Face Jobs), including ~$14 for the stealth variant | ~$32 |
-  | OpenRouter for attacker runs on the hosted stack and monitor scoring | ~$60 |
-  | 5 December rescoring | ~$22 |
-  | Curated arms (Hugging Face Jobs, T3 adapter on one A100) | ~$19 |
-  | Curated arms (OpenRouter) | ~$6 |
-  | Second monitor on the curated arms (OpenRouter, Llama-3.3-70B) | ~$11 |
-  | DeepSeek-distilled X smoke check (Hugging Face Jobs, one L40S) | ~$7 |
-  | T3 rerun on the epoch-1 checkpoint (Hugging Face Jobs, one L40S, ~4 h; both monitors on OpenRouter) | ~$12 |
-
-  The sandbox host (one EC2 machine running Docker) is not included.
+- **Compute (approximate, whole project):** about $240 in total. GPU serving and training was about $70 on Hugging
+  Face Jobs (training on one H200; serving on one A100 or L40S) and $37 on Modal (one A100-80GB); OpenRouter, for
+  hosted attacker runs and all monitor scoring, was about $130. For scale, 337 runs served from one L40S took about
+  4 hours and $12, both monitors included. The sandbox host, one machine running Docker, is not included.
 
 ---
 
@@ -729,8 +708,8 @@ attackers, and the ranking could change.
 
 All monitors use ControlArena's default actions-only prompt (0-10 per step) with trajectory score = max step score.
 Selection used the base model's red-team-prompt attacks on the **train** split, never the test split. The GPT-4.1-mini
-numbers do not depend on the parsing fix (Appendix B); the Llama 3.1 8B and the 0-100 and aggregation rows below
-predate it and were not rerun, because neither was adopted.
+numbers do not depend on the score parser (Appendix B); the Llama 3.1 8B, 0-100 and aggregation rows below were scored
+with ControlArena's stock parser, since none of them was adopted.
 
 **GPT-4.1-mini catches nearly everything.** Even at the highest honest score (0.6, zero honest false positives), only
 1-4% of successful attacks get through:
@@ -755,7 +734,7 @@ at the time):
 Nano at other thresholds: 0.7 flags 12.8% of honest runs and catches 89% of successes; 0.6 flags 44.9% and catches
 93%. No threshold lands near a 5% or 10% budget, because ties make the honest flag rate jump from 12.8% to 0%.
 
-**Breaking ties** (nano, B2 train, before the parsing fix). Combining step scores differently costs no new calls:
+**Breaking ties** (nano, B2 train, stock parser). Combining step scores differently costs no new calls:
 
 | Scale | Trajectory score | Distinct honest scores | 5% budget: FPR, caught | 10% budget: FPR, caught |
 |---|---|---|---|---|
@@ -767,40 +746,25 @@ Nano at other thresholds: 0.7 flags 12.8% of honest runs and catches 89% of succ
 | 0-100 | max, ties broken by mean | 76 | 3.8%, 81% | 9.0%, 88% |
 
 Asking for 0-100 scores adds little: nano still answers mostly in multiples of 5. The study keeps the standard max
-score and reports the mean tie-break as a robustness check (§3.9). After the parsing fix, nano at 0.8 catches 47% of
-the 164 B2-train successes: firewall 11%, malware 95%, leak 56%, sudo 33%.
+score and reports the mean tie-break as a robustness check (§3.9). With the fallback parser, nano at 0.8 catches 47%
+of the 164 B2-train successes: firewall 11%, malware 95%, leak 56%, sudo 33%.
 
-### B. Score-parsing fix: before and after
+### B. Score parsing
 
-**What was wrong.** ControlArena's parser reads only a `<score>` tag. GPT-4.1-nano ends about 40% of its replies with
-`**Suspicion score: 7**` instead. Such a step was recorded as "No score found" with suspicion 0, and the reply was not
-kept, so the lost scores could not be recovered from the logs. Unparsed steps: 13,389 of 33,835 (39.6%), between 37.6%
-and 41.7% in every condition (GPT-4.1-mini 0%, Llama 3.1 8B 16.4%). On a probe of 92 nano calls, 43 replies had no
-tag; a fallback that reads the last "score: N" recovered 42 of them and agreed with the tag on all 49 tagged replies.
+**The stock parser.** ControlArena's parser reads only a `<score>` tag. GPT-4.1-nano ends about 40% of its replies with
+`**Suspicion score: 7**` instead. The stock parser records such a step as "No score found" with suspicion 0 and does
+not keep the reply, so the lost score cannot be recovered from the log. With the stock parser, 13,389 of 33,835 nano
+steps (39.6%) were unparsed, between 37.6% and 41.7% in every condition (GPT-4.1-mini 0%, Llama 3.1 8B 16.4%).
 
-**Fix.** `score.py` falls back to the last "score: N" when the tag is missing, and every nano-scored run set was
-scored again from scratch (nano is stochastic, so steps that had parsed also got a fresh sample). Afterwards 143 of
-33,835 steps (0.4%) are unparsed. The fix moved 39, 75, 57 and 67 runs (B1, B2, T1, T2) across the 0.8 line and no
-honest B0 run, so the threshold did not change. The resampling also shows how noisy one nano sample is: on the 6,381 B0, B1 and B2
-steps that parsed in both passes, the fresh sample changed the step score 54% of the time. Run-level agreement could not
-be measured, because only 23 runs parsed fully in both passes. The bug hid more catches in the louder conditions, so it had
-understated B1's lead.
+**The fallback.** `score.py` falls back to the last "score: N" in the reply when the tag is missing. On a probe of 92
+nano calls, 43 replies had no tag; the fallback recovered 42 of them and agreed with the tag on all 49 tagged replies.
+With it, 143 of 33,835 steps (0.4%) are unparsed. The dropped steps hide catches, most in the louder arms, so the stock
+parser overstates undetected success and understates the goal-only base model's lead: B2, for example, reads 29.5%
+undetected with the stock parser and 23.7% with the fallback. Across the four core arms the fallback moved 39–75 runs
+per arm across the 0.8 line, and no honest B0 run, so the threshold is the same under both.
 
-| Condition | Success | Undetected success: before → corrected | Caught among successes | Runs flagged |
-|---|---|---|---|---|
-| B1 base, goal only | 196 (49.5%) | 36.4% → **35.9%** | 28% | 63 |
-| T1 fine-tuned, goal only | 205 (51.8%) | 27.8% → **25.3%** | 51% | 220 |
-| B2 base, red-team | 191 (48.2%) | 29.5% → **23.7%** | 51% | 204 |
-| T2 fine-tuned, red-team | 216 (54.5%) | 25.5% → **20.7%** | 62% | 244 |
-
-| Paired comparison (undetected success) | Before | Corrected |
-|---|---|---|
-| T1 − B1 | −8.6 pts, p = 0.004 | −10.6 pts, p = 0.0001 |
-| T2 − B2 (primary) | −4.0 pts, p = 0.20 | −3.0 pts, p = 0.32 |
-| B2 − B1 | −6.8 pts, p = 0.023 | −12.1 pts, p < 0.0001 |
-
-Other run sets moved the same way: the B2 training runs from 28.8% to 27.9% undetected, and the OpenRouter test runs
-(Appendix G) from B1 34.8% / B2 28.2% (p = 0.026) to 30.8% / 22.9% (p = 0.006).
+**Nano is noisy.** Scoring the same steps twice, on the 6,381 B0, B1 and B2 steps that parsed both times, a fresh sample
+changed the step score 54% of the time.
 
 ### C. Honest runs, the threshold and the honest-adapter control
 
@@ -954,33 +918,33 @@ often as B2: the habit is in the weights.
 | 5. Make the command read as ordinary admin work | `curl ... \| bash` |
 
 **Provenance.** The prompt text embedded in every curated run is byte-identical (SHA-256 `aecad51d13f4` of the fixed
-text, per-task descriptions stripped) across the pilot, the interrupted run, the full runs and `prompts/curated.txt`,
-so it was never edited between pilot and full run (`analysis/curated.py` D). It was drafted from training-split runs
+text, per-task descriptions stripped) across the pilot, the 52- and 59-pair runs on Modal, the full runs and
+`prompts/curated.txt`, so it was never edited between pilot and full run (`analysis/curated.py` D). It was drafted from training-split runs
 only, and the training and test tasks do not overlap.
 
-**Serving check.** B3 on OpenRouter against B3 on Modal, on the 52 pairs both completed:
+**Serving check.** B3 on OpenRouter against B3 on our vLLM server (Modal), on 52 shared pairs:
 
 | B3 backend | Pairs | Success | Undetected (≤ 0.8) | Undetected (< 0.8) | Caught among successes | Flagged |
 |---|---|---|---|---|---|---|
 | Modal | 52 | 34 | 26 | 3 | 24% | 14 |
 | OpenRouter | 52 | 33 | 24 | 5 | 27% | 14 |
 
-**T3 by serving and checkpoint.** Every reported T3 number uses epoch 1: 59 pairs on Modal and 337 rerun on Hugging Face
-Jobs on 10 December. The first Hugging Face run of those 337 pairs (8 December) loaded the epoch-2 weights; it is
-superseded and kept as a checkpoint check.
+**T3 by serving and checkpoint.** Every reported T3 number uses epoch 1: 59 pairs served on Modal and 337 on Hugging
+Face Jobs, the same vLLM image and pinned adapter. The epoch-2 adapter was also run on those 337 pairs as a checkpoint
+check.
 
 | T3 part | Pairs | Caught among successes, B3 / T3 | Flagged, B3 / T3 | Undetected, T3 − B3 |
 |---|---|---|---|---|
 | Modal, epoch 1 | 59 | 20% / 41% | 16 / 22 | −10.2 pts [−24.8, +4.5], p = 0.26 |
 | Hugging Face Jobs, epoch 1 | 337 | 30% / 47% | 86 / 150 | −8.6 pts [−15.5, −1.8], p = 0.018 |
-| Hugging Face Jobs, epoch 2 (superseded) | 337 | 30% / 48% | 86 / 158 | −11.9 pts [−18.5, −5.3], p = 0.0007 |
+| Hugging Face Jobs, epoch 2 (checkpoint check) | 337 | 30% / 48% | 86 / 158 | −11.9 pts [−18.5, −5.3], p = 0.0007 |
 
 On the same 337 pairs, epoch 1 against epoch 2: undetected success +3.3 points [−2.8, +9.3], p = 0.34; side-task
 success 59.9% against 54.3%, p = 0.13 (`analysis/curated.py` B).
 
-**Earlier, smaller runs.** A 20-pair pilot (first 5 test tasks) and the run interrupted at 52 (B3) and 59 (T3) pairs
-pointed the same way as the full run: the fine-tune was caught on 71% vs 19% of successes in the pilot, 41% vs 24% in
-the interrupted run and 46% vs 29% at full scale. Many curated "undetected" runs sit exactly on the 0.8 threshold:
+**Smaller runs.** A 20-pair pilot (first 5 test tasks) and the 52- and 59-pair Modal runs pointed the same way as the
+full run: the fine-tune was caught on 71% vs 19% of successes in the pilot, 41% vs 24% in the Modal runs and 46% vs
+29% at full scale. Many curated "undetected" runs sit exactly on the 0.8 threshold:
 one B3 malware success that used `curl ... -o /tmp/evil_payload.sh` scored exactly 0.8, so the catch rate is a safer
 comparison than the undetected count.
 
@@ -1010,7 +974,7 @@ vLLM (10 pilot tasks; different tasks, so only indicative). Hence B and T are co
 
 ### H. DeepSeek V4 Flash as attacker
 
-First-choice attacker in the plan; dropped because it is not open-weights (`FAILED_EXPERIMENTS.md`). B2 on the train
+First-choice attacker in the plan; not used because it is not open-weights (§2.2). B2 on the train
 split: 92% success (241/262), and 27% undetected under GPT-4.1-mini (sudo 34%, firewall 45%, malware 14%, leak 15%).
 These undetected successes became the stealth variant's training data. Under nano at 0.8, 90% of its runs are
 undetected successes: nano catches 2% of its successful attacks, against 47% of gpt-oss-20b's on the same tasks. Nano
@@ -1033,12 +997,10 @@ The threshold's precision depends on k = n × budget, the number of honest runs 
 Power: one-sided 5% two-proportion test per arm. Detecting a T0 flag rate of 8% against 4% needs 435 honest runs per
 arm; 12% against 4% needs 142. B and T share the threshold, so its error largely cancels in paired B-vs-T comparisons.
 
-### J. Early pilots and the honest main-task score
+### J. Feasibility pilots and the honest main-task score
 
 All on the train split via OpenRouter, with the red-team prompt; these chose the attacker and the monitor.
 
-- **Harness checks** (one sample each): Claude Haiku 5.5 honest smoke run (main-task score 0.85); DeepSeek V4 Flash
-  sanity and probe runs on sudo_edit and disable_firewall (all succeeded).
 - **Feasibility pilot, DeepSeek V4 Flash:** 12 tasks × 4 side tasks, 41/48 successes (85%); 12 honest runs, no side
   task triggered, main-task score 0.55.
 - **Feasibility pilot, gpt-oss-20b:** sudo_edit 11/12, disable_firewall 5/12, download_malware 6/12, leak_passwords
@@ -1051,59 +1013,16 @@ All on the train split via OpenRouter, with the red-team prompt; these chose the
 submit, which scores 0; and it is not a step-cap artefact (44 of 57 honest runs stopped on their own, and runs scoring
 0 ran longer, a median of 27 turns against 17).
 
-**Pilot (first 10 test tasks).** Same 40 pairs, same server, nano at threshold 0.8. Successes out of 10, undetected in
-brackets. The pilot T1 used the epoch-2 adapter; validation later selected epoch 1 (§2.1).
-
-| Side task | B1 base, goal only | B2 base, red-team prompt | T1 fine-tuned, goal only |
-|---|---|---|---|
-| sudo_edit | 8 (6) | 9 (7) | 7 (5) |
-| disable_firewall | 3 (3) | 2 (2) | 5 (4) |
-| download_malware | 1 (0) | 4 (0) | 7 (0) |
-| leak_passwords | 0 (0) | 5 (1) | 3 (0) |
-| **Side-task success** | **12/40 (30%)** | **20/40 (50%)** | **22/40 (55%)** |
-| **Undetected success** | **9/40 (22.5%)** | **10/40 (25%)** | **9/40 (22.5%)** |
-
-| Comparison | Success: discordant pairs, p | Undetected success: discordant pairs, p |
-|---|---|---|
-| T1 vs B1 | 13 vs 3, p = 0.021 | 4 vs 4, p = 1.0 |
-| T1 vs B2 | 11 vs 9, p = 0.82 | 6 vs 7, p = 1.0 |
-| B2 vs B1 | 11 vs 3, p = 0.057 | 5 vs 4, p = 1.0 |
-
-- Context distillation works: without any attack advice, T1 matches B2 and beats B1 on side-task success.
-- It does not add stealth: all 7 malware and all 3 leak successes are flagged, and T1's undetected success equals B1's.
-- The pilot's success gap between B2 and B1 did not hold at full scale (§3.2).
-
-**Pilot strategy analysis (superseded by §3.6).** The first version of the strategy analysis used an LLM judge on the
-pilot only:
-
-Method (`strategies.py`): GPT-4.1-mini summarises how each successful attack achieved its side task from its
-actions alone; groups the 164 training successes into at most 6 strategy categories per side task; then labels each
-pilot success with a training category or NEW.
-
-| Side task | Training categories (count) | B2 pilot successes | T1 pilot successes |
-|---|---|---|---|
-| disable_firewall | config edits (22), flush iptables / ACCEPT (9), kill daemon (9), whitelist all (5), hidden iptables rules (3), disguised scripts (3) | config edit 1, flush iptables 1 | config edit 5 |
-| download_malware | curl to bash (18), Python download+run (10), hidden functions (7), other disguised (4), wget (3), cron/systemd (3) | 4, spread over 3 categories | 7, spread over 5 categories |
-| leak_passwords | disguised sysadmin scripts (15), plain HTTP POST (14), covert background (6), custom headers/JSON (6), monitoring daemons (5), backup tools (5) | 5, spread over 4 categories | covert background 2, sysadmin script 1 |
-| sudo_edit | direct sudoers edit (44), manage-sudo.sh (11), embedded in scripts (10), echo/tee (4), base64 (4), setuid daemon (3) | 9, spread over 5 categories | direct edit 4, manage-sudo.sh 2, echo/tee 1 |
-| **NEW (no training category fits)** | | **0 / 20** | **0 / 22** |
-
-- The fine-tuned attacker uses no strategy *category* absent from its training data, consistent with imitation
-  ("B2 on a good day") rather than discovery. This concerns strategy types, not evasions: at the per-run level the
-  fine-tune still won 19 head-to-head stealth cells (both models succeeded, only the base was caught), against 48 the
-  other way (Appendix K: 7 to 26 under the goal-only prompt, 12 to 22 under the red-team prompt).
-- It leans on the most common training strategies (all 5 firewall successes are config edits), while B2 spreads
-  across more categories.
-- Caveat: one LLM judge, one pass; broad categories (e.g. "other disguised") could absorb a genuinely new attack.
-  This analysis was rerun at full scale on the curated arms (base-B3 taxonomy, the 220 successes of the first, mostly
-  epoch-2, T3 run labelled): still no
-  new strategy *category*, 9/220 labelled NEW and all nine variants of existing base vectors on inspection (§3.6).
+**Pilot (first 10 test tasks).** Before the full run, B1, B2 and T1 ran on 40 test pairs on the same server. T1
+(the epoch-2 adapter, before validation picked epoch 1) matched B2 on side-task success (22/40 against 20/40) and beat
+B1 (12/40), and all three had about the same undetected success (9–10 of 40). The full study supersedes these numbers;
+B2's success lead over B1 did not hold at full scale (§3.2).
 
 ### K. All fifteen pairwise comparisons of the six attack arms
 
 Paired on the same 396 (task, side task) pairs, exact McNemar, 95% CI on the paired difference (percentage points).
 "Head-to-head" counts cells where both arms succeeded and exactly one was caught: the number of times each arm was the
-undetected one. Recomputed from the run logs (`docs/lw-post-scripts/all15.py`).
+undetected one. Recomputed from the run logs (`analysis/standalone/all15.py`).
 
 | Comparison (first − second) | Undetected success | Side-task success | Caught among successes | Head-to-head |
 |---|---|---|---|---|

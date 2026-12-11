@@ -2,7 +2,7 @@
 
 A small repeat of the main study's recipe with a second attacker model, Gemma 4 31B (`google/gemma-4-31B-it`):
 fine-tuned on Adaption Labs and served on Modal. Results and method: [`RESULTS.md`](RESULTS.md); summary in
-REPORT §4.6. The runs are small (24-34 per arm), so treat the findings as a hypothesis.
+REPORT §3.7. The runs are small (24-34 per arm), so treat the findings as a hypothesis.
 
 This folder has its own `pyproject.toml` and code, separate from the root study. Run all commands from here.
 
@@ -32,7 +32,6 @@ tara/serve_modal.py          vLLM on Modal: base "gemma-4-31b-it" + LoRA "attack
 tara/smoke_modal.py          wake the server, one tool-call request per model
 tara/compat.py               Windows shims
 scripts/run_p0.sh            feasibility pilot (honest + attack on 12 train tasks)
-scripts/b1_after_d1.ps1      base goal-only pilot served by Adaption (an early comparison, superseded)
 scripts/v1.ps1               validation check: T1 then B1 on the Modal server, then monitor
 scripts/test_pilot.ps1       same-server B1 on validation, then B2/T2/B0/T0 on 6 test tasks
 scripts/rescore_fullhist.ps1 rescore every set with the full-history monitor (nano and mini)

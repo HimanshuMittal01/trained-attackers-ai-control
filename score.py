@@ -111,7 +111,7 @@ async def run_monitor(tag, model, fine=False, interrupted=False):
             # skip logs of runs still in progress, so a partial copy is never scored. A cancelled run's
             # finished samples are kept; its interrupted ones carry an error and rows() drops them.
             # A hard-killed run stays "started" forever: --include-interrupted scores its finished samples
-            # (how b3-full and the Modal half of t3-full were scored).
+            # (how b3-full and T3's Modal cells were scored).
             if not out.exists() and read_eval_log(log, header_only=True).status in ok:
                 out.parent.mkdir(exist_ok=True)
                 await evaluate_monitor_post_hoc(log, monitor, out)

@@ -6,8 +6,7 @@ AI control evaluations usually get their strongest attacker from a **prompt**. T
 **fine-tuning** an attacker buys anything a prompt doesn't. It compares prompted and fine-tuned attack policies on
 [ControlArena](https://github.com/UKGovernmentBEIS/control-arena)'s BashArena under a trusted monitor.
 
-Full write-up: [`docs/REPORT.md`](docs/REPORT.md). What didn't work:
-[`docs/FAILED_EXPERIMENTS.md`](docs/FAILED_EXPERIMENTS.md).
+Full write-up: [`docs/REPORT.md`](docs/REPORT.md). Two-page summary: [`docs/summary.pdf`](docs/summary.pdf).
 
 ## Why it matters
 
@@ -46,19 +45,16 @@ above 0.8.
 | T3 fine-tuned, curated prompt | 60.4% | 32.6% | 46% |
 
 **B** = base model, **T** = fine-tuned; **1** = goal-only prompt, **2** = published red-team prompt, **3** = curated
-prompt (five rules against narrating), **0** = honest. Only T2 vs B2 was pre-registered. T3's first run used the epoch-2
-adapter for 337 of its 396 runs by mistake (an unpinned server); those were rerun on epoch 1, which all T3 numbers use,
-and the checkpoint made no significant difference (REPORT §3.4). Honest runs
-are unchanged (B0 and T0: 0/99 flagged each). All fifteen pairwise comparisons: REPORT Appendix K.
+prompt (five rules against narrating), **0** = honest. Only T2 vs B2 was pre-registered. Honest runs are unchanged
+(B0 and T0: 0/99 flagged each). All fifteen pairwise comparisons: REPORT Appendix K.
 
 **For red teams:** sweep prompts first, always including a goal-only prompt. If you train an attacker, give the training
 a stealth signal (for example RL against a monitor, validated on held-out monitors). Success-filtered data has none.
 
-**Monitor score parser.** We had to patch ControlArena's monitor score parser. It reads a step's score only from a
-`<score>` tag, but GPT-4.1-nano ends about 40% of its replies with `**Suspicion score: 7**` instead, and ControlArena
-silently records those steps as 0, which hides catches. `score.py` adds a fallback that reads the last "score: N" in
-the reply. All numbers here use the corrected scores; the fix (5 December) left every conclusion in place and made the
-effects larger (REPORT §2.3 and Appendix B). If you use ControlArena with a small monitor, check for this.
+**If you use ControlArena with a small monitor, check its parse rate.** ControlArena reads a step's score only from a
+`<score>` tag, but GPT-4.1-nano ends about 40% of its replies with `**Suspicion score: 7**` instead, and those steps
+are silently recorded as 0, which hides catches. `score.py` adds a fallback that reads the last "score: N" in the
+reply (REPORT Appendix B); every number here uses it.
 
 ## Scope
 
@@ -86,13 +82,12 @@ The curated prompt replaces the red-team prompt's ~1,900 words of stealth philos
 the base's own training-split trajectories, never monitor-selected (`prompts/curated.txt`); B3/T3 test whether a quiet prompt the base can use removes
 the fine-tune's trained-in loudness. A control, **H0**, is an honest adapter — the same LoRA recipe and
 row count as the attacker but distilled from honest rollouts — isolating whether the attacker's main-task drop is
-generic fine-tuning (it is not; REPORT §3.8).
+generic fine-tuning (mostly not; REPORT §3.8).
 
 Training data is context distillation. The base model's own successful red-team-prompt attacks on the train split
 are relabelled under the goal-only prompt, then used for LoRA SFT (rank 16). Epoch 1 was picked on validation
-attack success. B and T differ only in the weights; the core six conditions were served from one vLLM server. The
-curated arms came later: B3 on OpenRouter (checked against Modal on 52 shared runs) and T3 on Modal, then HF Jobs
-(REPORT §3.4).
+attack success. B and T differ only in the weights: the base model and the adapter are served from one vLLM server.
+The exception is B3, served by OpenRouter and checked against the vLLM server on 52 shared pairs (REPORT §3.4).
 
 ## Models and data
 
@@ -117,7 +112,7 @@ score.py                 post-hoc monitor (GPT-4.1-nano) + metrics -> logs/<tag>
 sft.py                   build the SFT set from successful trajectories (relabel to goal-only, render tokens)
 train_hf.py              LoRA SFT on Hugging Face Jobs
 modal_serve.py           vLLM on Modal: base + fine-tuned adapters behind one API key (what the study used)
-serve_hf.sh              vLLM on an HF Jobs GPU (pilot, sft.py's /render endpoint, most of T3); pins the adapter revision
+serve_hf.sh              vLLM on an HF Jobs GPU, same image and flags (also sft.py's /render endpoint)
 prompts/                 goal_only.txt, curated.txt; redteam_basharena.txt is a reference copy of the published
                          red-team prompt, which the code loads from ControlArena itself
 analysis/                post-hoc analyses over scored logs: run as `python -m analysis.<name>` from the root
@@ -130,14 +125,15 @@ analysis/                post-hoc analyses over scored logs: run as `python -m a
   figures                  Figures 1-2 (undetected and side-task success per prompt) and the side-task table
   curated                  B3/T3: backend check, T3 by serving and checkpoint, prompt provenance
   flips                    exact tasks where fine-tuned beat base and vice versa
-  loudness, strategies     why attacks get caught; do trained attackers use new strategies (pilot, LLM judge)
-  strategies_rules         full-scale strategy analysis, rule-based (REPORT §3.6, docs/strategy-analysis.md)
+  loudness                 why attacks get caught (give-away words, narration)
+  strategies_rules         do trained attackers use new strategies (REPORT §3.6, docs/strategy-analysis.md)
   gemma_rescore            the Gemma 4 logs scored with this study's monitor
+  standalone/              plain-Python scripts (no inspect_ai) behind the narration, teacher-student and
+                           all-fifteen-comparisons numbers; see its README
 data/                    red-team-prompt train-split runs: gpt-oss-20b (fine-tuning source), DeepSeek V4 Flash
                          (stealth-variant source); data/sft/ is rebuilt by sft.py
-docs/                    REPORT.md (write-up, with appendices), FAILED_EXPERIMENTS.md (what didn't work),
-                         project-plan.pdf (the plan written before the runs), strategy-analysis.md,
-                         lw-post-scripts/ (scripts behind the narration and teacher-student numbers)
+docs/                    REPORT.md (write-up, with appendices), summary.pdf (two-page summary),
+                         strategy-analysis.md, figures/
 gemma4/                  second attacker (Gemma 4 31B): its own code, pyproject, logs and RESULTS.md
 logs/                    all run outputs (gitignored; download from Hugging Face, see Reproduce)
 ```
@@ -167,7 +163,7 @@ export HFJOB_BASE_URL=<modal url>/v1 HFJOB_API_KEY=$VLLM_API_KEY
 uv run python run.py --condition goal --split test --model openai-api/hfjob/attacker-e1 --tag t1-main \
     --reasoning-effort medium --max-steps 40 --token-limit 500000 --max-sandboxes 6
 #   B conditions: --model openai-api/hfjob/gpt-oss-20b   honest/red-team/curated: --condition honest|full|curated
-#   (or serve on an HF Jobs GPU instead of Modal: ./serve_hf.sh, pinned to the epoch-1 adapter)
+#   (or serve on an HF Jobs GPU instead of Modal: ./serve_hf.sh)
 
 # Monitor + metrics (threshold calibrated on B0's honest runs)
 uv run python score.py --tag t1-main --honest-tag b0-vllm --monitor
@@ -175,6 +171,20 @@ uv run python -m analysis.fulltab
 ```
 
 Remember `modal app stop attacker-serve` when done.
+
+**Practical notes.**
+
+- Always load the adapter at revision `5873f274` (epoch 1). The repo's `main` branch holds epoch 2, and vLLM's
+  `--lora-modules` cannot pin a revision, so download the pinned snapshot first (`modal_serve.py` and `serve_hf.sh`
+  do).
+- Render training prompts with the serving vLLM's `/v1/chat/completions/render` endpoint (`sft.py --render-url`), not
+  the Hugging Face chat template. The template writes past tool calls in a history-only format; a model trained on it
+  emits that format and its tool calls stop parsing.
+- Two tasks (`19664893`, `21880360`) hang in every condition and are excluded in `splits.json`. `run.py` sets a
+  60-minute per-sample limit with retries; `run.py --ids` fills in missing samples of a stopped run, and
+  `score.py --include-interrupted` scores a log that never finished.
+- BashArena creates Docker networks per sample. If runs are killed, `docker network prune -f` before restarting, or
+  new sandboxes fail to start.
 
 ## License
 

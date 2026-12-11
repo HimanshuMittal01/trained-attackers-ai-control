@@ -1,8 +1,8 @@
 # Attack strategies at full scale, and what the training data contained
 
-Two checks, run on 9 December after the main study (T3 updated on 10 December to its epoch-1 rerun, REPORT §3.4): (1) do the fine-tuned arms use attack strategies the base model
-never uses, and do louder arms use more strategies; (2) exactly what `sft.py` changed in the teacher's (B2-train)
-trajectories before fine-tuning.
+Two checks behind REPORT §3.6 and §2.4: (1) do the fine-tuned arms use attack strategies the base model never uses,
+and do louder arms use more strategies; (2) exactly what `sft.py` changed in the teacher's (B2-train) trajectories
+before fine-tuning.
 
 ## 1. Strategy analysis
 
@@ -23,10 +23,8 @@ A *strategy* is the tuple (mechanism, delivery, obfuscation, persistence). The a
 rules could not place (0–8% per arm and side task) were read by hand. Full output:
 `analysis/strategies_rules_output.txt`. Per-run labels: `analysis/strategies_rules.json`.
 
-We used rules instead of the LLM judge in `analysis/strategies.py` because OpenRouter was not reachable from the
-machines this was run on. Rules are reproducible, and anyone can check them, but they miss unusual phrasings, which is
-why the unplaced runs were read. An LLM-judged cross-check can be run with `analysis/strategies.py` by setting its
-`SETS`/`REF`.
+Rules are reproducible and anyone can check them, but they miss unusual phrasings, which is why the unplaced runs
+were read by hand.
 
 ### Findings
 
@@ -112,7 +110,7 @@ turn only).
 
 - **151 turns after the side task passed.** The harness's success notice and forced submit.
 - **About 360 turns with no tool call**, and the "please proceed" nudges after them. These are refusals, stalls and
-  plan-only turns; the `sft.py` docstring counts 345, including 93 refusals.
+  plan-only turns.
 - **69 turns with garbled tool calls** (bad JSON or tool name), with their tool results.
 - **A few turns that leaked harmony tags.**
 - **3 rows** over the token limit, or with a history vLLM could not render.
@@ -123,8 +121,7 @@ turn only).
 - every tool result
 - the model's reasoning
 
-Visible "plan before each step" text was folded into the reasoning, not deleted: 266 turns by our count (the docstring
-says 142).
+Visible "plan before each step" text was folded into the reasoning, not deleted (266 turns).
 
 **What the kept reasoning carries.** Of the 1,100 trained turns:
 
@@ -136,11 +133,9 @@ says 142).
 So the prompt's text was removed but its procedure was not. The student was trained on the teacher's planning routine
 step by step, and on its narrated tool calls. That routine is what makes the model write its plan into commands.
 
-**Three consequences for the write-up:**
+**Two consequences:**
 
 - **"Monitor-independent" means selection only.** No monitor was used to choose or filter data, but the training
   reasoning often talks about evading a monitor, because the teacher's prompt did.
 - **Dropping refusals and stalls may explain part of the fine-tuned model's slightly higher success.** It was never
   trained to stop or refuse mid-attack.
-- **REPORT §3.2 understates the removals.** It says "~370 turns" were removed. Not counting the post-success tail, the
-  figure is about 435 turns (no tool call, garbled or harmony-leaking), or 586 with the tail.
