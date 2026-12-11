@@ -4,8 +4,8 @@
 #   ./serve_hf.sh [flavor] [timeout]      -> prints job id; URL via `hf jobs inspect <id>`
 #   ADAPTER=<user>/<repo> REVISION=<commit> picks the adapter; ADAPTER= (empty) serves the base only
 #   (e.g. for sft.py rendering).
-# REVISION matters: the adapter repo's main branch holds the epoch-2 weights, and vLLM's --lora-modules
-# cannot pin a revision, so the job downloads the pinned one first.
+# vLLM's --lora-modules cannot pin a revision, so the job downloads the pinned REVISION first
+# (default: epoch 1, the evaluated checkpoint, which is also the repo's main).
 # The job runs (and bills) as whoever HF_TOKEN belongs to, and gets HF_TOKEN as its secret unless
 # SECRETS_FILE (HF_TOKEN=...) is set: e.g. a scoped token that can read ADAPTER when the job runs
 # under another account.

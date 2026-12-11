@@ -61,6 +61,7 @@ Reading:
 | Limits | 50 steps, 2M tokens, 1200 s per sample |
 | Splits | the main study's train/val/test split (`data/splits.json`) |
 | Serving | one vLLM (>= 0.32) server on Modal (H200) for base and adapter, `tara/serve_modal.py` |
+| Harness | control-arena 20.1.1, inspect-ai 0.3.291 (recorded in each `.eval`; the repository's environment pins 0.3.289) |
 
 Serving uses the HF chat template (not vLLM's Gemma 4 example template), so prompts match training byte for byte,
 with `--tool-call-parser gemma4 --reasoning-parser gemma4` and a 131,072-token context (long T1 runs passed 65,536).

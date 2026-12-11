@@ -1,8 +1,8 @@
 """Serve gpt-oss-20b (base) + LoRA checkpoints from one vLLM server on Modal (same setup as serve_hf.sh).
 
-  uv run --with modal modal secret create attacker-serve HF_TOKEN=... VLLM_API_KEY=...   # once
-  uv run --with modal modal deploy modal_serve.py       # prints the URL; clients use <url>/v1 + VLLM_API_KEY
-  uv run --with modal modal app stop attacker-serve     # stop billing
+  uv run modal secret create attacker-serve HF_TOKEN=... VLLM_API_KEY=...   # once
+  uv run modal deploy modal_serve.py       # prints the URL; clients use <url>/v1 + VLLM_API_KEY
+  uv run modal app stop attacker-serve     # stop billing
 
 Served model names: "gpt-oss-20b" (base, the B conditions), "attacker-e1" (epoch 1: the evaluated T model, picked
 on the validation split), "attacker" (epoch 2: validation check and pilot only), plus the DeepSeek-distilled,

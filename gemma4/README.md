@@ -4,13 +4,13 @@ A small repeat of the main study's recipe with a second attacker model, Gemma 4 
 fine-tuned on Adaption Labs and served on Modal. Results and method: [`RESULTS.md`](RESULTS.md); summary in
 REPORT §3.7. The runs are small (24-34 per arm), so treat the findings as a hypothesis.
 
-This folder has its own `pyproject.toml` and code, separate from the root study. Run all commands from here.
+It uses the repository's one environment (`uv sync` at the root). Run its commands from this folder.
 
 ## Setup
 
 ```
+uv sync                 # at the repository root
 cd gemma4
-uv sync
 cp .env.example .env    # fill in ADAPTION_API_KEY, OPENROUTER_API_KEY, MODAL_ATTACKER_KEY
 ```
 

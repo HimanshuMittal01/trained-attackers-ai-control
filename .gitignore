@@ -11,6 +11,7 @@ wheels/
 
 # Run outputs (trajectories, .eval logs) — large, regenerated locally
 logs/
+gemma4/workspaces/
 
 # Secrets
 .env

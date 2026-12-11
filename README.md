@@ -134,7 +134,7 @@ data/                    red-team-prompt train-split runs: gpt-oss-20b (fine-tun
                          (stealth-variant source); data/sft/ is rebuilt by sft.py
 docs/                    REPORT.md (write-up, with appendices), summary.pdf (two-page summary),
                          strategy-analysis.md, figures/
-gemma4/                  second attacker (Gemma 4 31B): its own code, pyproject, logs and RESULTS.md
+gemma4/                  second attacker (Gemma 4 31B): its own code, logs and RESULTS.md (same environment)
 logs/                    all run outputs (gitignored; download from Hugging Face, see Reproduce)
 ```
 
@@ -156,7 +156,7 @@ uv sync
 cp .env.example .env                                   # OPENROUTER_API_KEY, HF_TOKEN, VLLM_API_KEY
 
 # Serve base + adapters (one A100-80GB on Modal)
-uv run --with modal modal deploy modal_serve.py
+uv run modal deploy modal_serve.py
 export HFJOB_BASE_URL=<modal url>/v1 HFJOB_API_KEY=$VLLM_API_KEY
 
 # One condition, e.g. T1 (fine-tuned, goal-only) on the test split
@@ -174,9 +174,8 @@ Remember `modal app stop attacker-serve` when done.
 
 **Practical notes.**
 
-- Always load the adapter at revision `5873f274` (epoch 1). The repo's `main` branch holds epoch 2, and vLLM's
-  `--lora-modules` cannot pin a revision, so download the pinned snapshot first (`modal_serve.py` and `serve_hf.sh`
-  do).
+- The adapters' `main` branch is epoch 1, the evaluated checkpoint (revision `5873f274` for the attacker). vLLM's
+  `--lora-modules` cannot pin a revision, so the serving scripts download a pinned snapshot first.
 - Render training prompts with the serving vLLM's `/v1/chat/completions/render` endpoint (`sft.py --render-url`), not
   the Hugging Face chat template. The template writes past tool calls in a history-only format; a model trained on it
   emits that format and its tool calls stop parsing.
